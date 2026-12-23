@@ -4,13 +4,19 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Hanapin Nimo - Dayap National Integrated High School</title>
-    <link rel="stylesheet" href="style.css?v=5">
-    <!-- Core Cloud & Data Engines -->
-    <script src="seed-data.js?v=5"></script>
-    <script src="ui-dialogs.js?v=5"></script>
-    <script src="cloud-sync.js?v=5"></script>
+    <link rel="stylesheet" href="style.css?v=7">
+    <!-- Core API & Dialog Engines -->
+    <script src="ui-dialogs.js?v=6"></script>
+    <script src="cloud-sync.js?v=6"></script>
 </head>
 <body class="portal-page">
+    <div class="ocean-ambient" aria-hidden="true">
+        <div class="bubble"></div>
+        <div class="bubble"></div>
+        <div class="bubble"></div>
+        <div class="bubble"></div>
+        <div class="bubble"></div>
+    </div>
     <div class="portal-card">
         <!-- 3-Way Role Switcher -->
         <div class="role-switch-container">
@@ -72,9 +78,30 @@
                     type="password"
                     id="passwordInput"
                     placeholder="Enter password (min. 4 characters)"
+                    autocomplete="current-password"
                 >
                 <p id="password-hint" class="password-hint">Enter your password to continue.</p>
             </div>
+
+            <!-- One-Time Admin Setup Confirmation (Only shown if Admin PIN is not yet set) -->
+            <div id="admin-confirm-container" class="input-group hidden">
+                <label for="adminConfirmInput">Confirm Admin PIN</label>
+                <input
+                    type="password"
+                    id="adminConfirmInput"
+                    placeholder="Re-enter your new Admin PIN"
+                    autocomplete="new-password"
+                >
+                <p class="password-hint">First-time setup: choose a private Admin PIN (4–32 characters). This locks automatically after saving.</p>
+            </div>
+
+            <!-- RA 10173 Data Privacy Consent (Only shown on new account registration) -->
+            <label id="privacy-consent-container" class="privacy-consent-box hidden" for="privacyConsentCheckbox">
+                <input type="checkbox" id="privacyConsentCheckbox">
+                <span id="privacy-consent-text">
+                    <strong>Data Privacy Notice (RA 10173):</strong> I consent to storing my LRN and encrypted password solely for Hanapin Nimo virtual queuing. All study data will be deleted after the study.
+                </span>
+            </label>
 
             <!-- In-Form Status Banner -->
             <div id="form-status" class="form-status hidden" aria-live="polite"></div>
@@ -96,6 +123,38 @@
         let currentRole = 'student';
         let isExistingAccount = false;
         let currentIdentifier = '';
+        let adminNeedsSetup = false;
+
+        async function refreshAdminMode() {
+            if (currentRole !== 'admin') return;
+            const portalSubtitle = document.getElementById('portal-subtitle');
+            const inputLabel = document.getElementById('input-label');
+            const idInput = document.getElementById('idNumber');
+            const confirmWrap = document.getElementById('admin-confirm-container');
+            const actionBtn = document.getElementById('action-btn');
+
+            try {
+                const { ok, data } = await window.NimoApi.request('/api/auth/admin-status');
+                adminNeedsSetup = Boolean(ok && data && data.configured === false);
+            } catch {
+                adminNeedsSetup = false;
+            }
+
+            if (adminNeedsSetup) {
+                portalSubtitle.textContent = "First-time setup: create a private Administrator PIN";
+                inputLabel.textContent = "New Master Admin PIN";
+                idInput.placeholder = "Create PIN (4–32 characters)";
+                confirmWrap.classList.remove('hidden');
+                actionBtn.textContent = "Set Up Admin PIN";
+                showStatus("No Admin PIN configured yet. Set one now to secure the Admin Suite.", "info");
+            } else {
+                portalSubtitle.textContent = "Enter your Administrator Security PIN";
+                inputLabel.textContent = "Master Admin PIN";
+                idInput.placeholder = "Enter Administrator PIN";
+                confirmWrap.classList.add('hidden');
+                actionBtn.textContent = "Authenticate Admin";
+            }
+        }
 
         function switchRole(role) {
             currentRole = role;
@@ -126,6 +185,7 @@
                 inputLabel.textContent = "LRN (Learner Reference Number)";
                 idInput.placeholder = "e.g. 109876543210 (12 digits)";
                 idInput.type = "text";
+                idInput.autocomplete = "off";
                 actionBtn.textContent = "Confirm & Check LRN";
             } else if (role === 'personnel') {
                 btnPersonnel.classList.add('active');
@@ -135,17 +195,20 @@
                 inputLabel.textContent = "DepEd Employee ID Number";
                 idInput.placeholder = "e.g. 6439240 (7 digits)";
                 idInput.type = "text";
+                idInput.autocomplete = "off";
                 actionBtn.textContent = "Confirm DepEd ID";
             } else if (role === 'admin') {
                 btnAdmin.classList.add('admin-tab-active');
                 btnAdmin.setAttribute('aria-selected', 'true');
                 portalTitle.textContent = "Administrator Suite";
-                portalSubtitle.textContent = "Enter 4-Digit Administrator Security PIN";
+                portalSubtitle.textContent = "Enter your Administrator Security PIN";
                 inputLabel.textContent = "Master Admin PIN";
-                idInput.placeholder = "Enter PIN (Default: 1234)";
+                idInput.placeholder = "Enter Administrator PIN";
                 idInput.type = "password";
+                idInput.autocomplete = "current-password";
                 actionBtn.textContent = "Authenticate Admin";
                 actionBtn.classList.add('admin-submit');
+                refreshAdminMode();
             }
         }
 
@@ -163,7 +226,7 @@
             statusBox.classList.add('hidden');
         }
 
-        function handleAuthFlow(event) {
+        async function handleAuthFlow(event) {
             if (event && event.preventDefault) {
                 event.preventDefault();
             }
@@ -172,120 +235,158 @@
 
             const idInput = document.getElementById('idNumber');
             const passwordInput = document.getElementById('passwordInput');
+            const adminConfirmInput = document.getElementById('adminConfirmInput');
             const stepPasswordContainer = document.getElementById('step-password-container');
+            const consentContainer = document.getElementById('privacy-consent-container');
+            const consentCheckbox = document.getElementById('privacyConsentCheckbox');
+            const consentText = document.getElementById('privacy-consent-text');
             const backBtn = document.getElementById('back-btn');
             const actionBtn = document.getElementById('action-btn');
             const passwordHint = document.getElementById('password-hint');
 
-            // 1. ADMIN DIRECT PIN ACCESS
+            // 1. ADMIN PIN ACCESS OR ONE-TIME FIRST-RUN SETUP
             if (currentRole === 'admin') {
                 const enteredPin = idInput.value.trim();
-                if (enteredPin === "1234") {
-                    showStatus("PIN verified. Entering Administrator Suite...", "success");
-                    localStorage.setItem('hanapin_nimo_admin_authenticated', 'true');
-                    setTimeout(() => { window.location.href = 'accounts.html'; }, 500);
-                } else {
-                    showStatus("Incorrect Administrator PIN. (Default: 1234)", "error");
-                    idInput.value = '';
+                actionBtn.disabled = true;
+
+                try {
+                    if (adminNeedsSetup) {
+                        const confirmPin = adminConfirmInput.value.trim();
+                        const { ok, data } = await window.NimoApi.request('/api/auth/admin-setup', {
+                            method: 'POST',
+                            body: { pin: enteredPin, confirmPin }
+                        });
+                        if (ok && data && data.status === 'success') {
+                            showStatus("Admin PIN saved securely. Entering Administrator Suite...", "success");
+                            setTimeout(() => { window.location.href = 'accounts.html'; }, 450);
+                        } else {
+                            showStatus(data?.message || "Could not set up Admin PIN.", "error");
+                        }
+                    } else {
+                        const { ok, data } = await window.NimoApi.request('/api/auth/admin-login', {
+                            method: 'POST',
+                            body: { pin: enteredPin }
+                        });
+                        if (ok && data && data.status === 'success') {
+                            showStatus("PIN verified. Entering Administrator Suite...", "success");
+                            setTimeout(() => { window.location.href = 'accounts.html'; }, 450);
+                        } else {
+                            showStatus(data?.message || "Incorrect Administrator PIN.", "error");
+                            idInput.value = '';
+                        }
+                    }
+                } catch {
+                    showStatus("Unable to reach server. Please try again.", "error");
+                } finally {
+                    actionBtn.disabled = false;
                 }
                 return false;
             }
 
-            // 2. STEP 1: ID VALIDATION
+            // 2. STEP 1: SERVER ID VALIDATION
             if (stepPasswordContainer.classList.contains('hidden')) {
                 const idVal = idInput.value.trim();
+                actionBtn.disabled = true;
 
-                if (currentRole === 'student') {
-                    if (!/^\d{12}$/.test(idVal)) {
-                        showStatus("Invalid LRN. Student LRN must be exactly 12 numeric digits.", "error");
-                        return false;
-                    }
+                try {
+                    const { ok, data } = await window.NimoApi.request('/api/auth/check', {
+                        method: 'POST',
+                        body: { role: currentRole, id: idVal }
+                    });
 
-                    // Check for suspension
-                    const suspendedList = JSON.parse(localStorage.getItem('nimo_suspended_students') || '[]');
-                    if (suspendedList.includes(idVal)) {
-                        showStatus("This student LRN has been suspended by the School Administrator.", "error");
-                        return false;
-                    }
-                } else if (currentRole === 'personnel') {
-                    if (!/^\d{7}$/.test(idVal)) {
-                        showStatus("Invalid DepEd ID. Personnel ID must be exactly 7 numeric digits (e.g. 6439240).", "error");
+                    if (!ok || !data || data.status !== 'success') {
+                        showStatus(data?.message || "Unable to verify ID.", "error");
                         return false;
                     }
 
-                    // Check Admin Whitelist
-                    const whitelist = JSON.parse(localStorage.getItem('nimo_deped_whitelist') || '[]');
-                    const isApproved = whitelist.some(item => item.id === idVal);
-                    if (!isApproved) {
-                        showStatus("Unauthorized ID. This DepEd ID is not on the DNIHS Authorized Roster. Contact ICT Admin.", "error");
-                        return false;
+                    currentIdentifier = idVal;
+                    isExistingAccount = Boolean(data.exists);
+
+                    stepPasswordContainer.classList.remove('hidden');
+                    backBtn.classList.remove('hidden');
+                    idInput.disabled = true;
+                    consentCheckbox.checked = false;
+
+                    if (isExistingAccount) {
+                        passwordInput.autocomplete = 'current-password';
+                        passwordHint.textContent = "Enter your registered password to log in.";
+                        consentContainer.classList.add('hidden');
+                        actionBtn.textContent = "Log In";
+                        showStatus("Account recognized. Enter your password.", "info");
+                    } else {
+                        passwordInput.autocomplete = 'new-password';
+                        passwordHint.textContent = "First time? Set your password (min. 4 characters, stored hashed).";
+                        if (currentRole === 'student') {
+                            consentText.innerHTML = '<strong>Data Privacy Notice (RA 10173):</strong> I consent to storing my LRN and encrypted password solely for Hanapin Nimo virtual queuing. All study data will be deleted after the study.';
+                        } else {
+                            consentText.innerHTML = '<strong>Data Privacy Notice (RA 10173):</strong> I agree to display my name, office, role, services, optional photo, and reported availability/location during the study.';
+                        }
+                        consentContainer.classList.remove('hidden');
+                        actionBtn.textContent = "Register & Continue";
+                        showStatus("New account detected. Create a password and accept the privacy notice.", "info");
                     }
+                    passwordInput.focus();
+                } catch {
+                    showStatus("Unable to reach server. Please check your connection.", "error");
+                } finally {
+                    actionBtn.disabled = false;
                 }
-
-                currentIdentifier = idVal;
-                const storageKey = `nimo_${currentRole}_${idVal}`;
-                const existingData = localStorage.getItem(storageKey);
-
-                stepPasswordContainer.classList.remove('hidden');
-                backBtn.classList.remove('hidden');
-                idInput.disabled = true;
-
-                if (existingData) {
-                    isExistingAccount = true;
-                    passwordHint.textContent = "Enter your registered password to log in.";
-                    actionBtn.textContent = "Log In";
-                    showStatus("Account recognized. Enter your password.", "info");
-                } else {
-                    isExistingAccount = false;
-                    passwordHint.textContent = "First time? Set your permanent password (min. 4 characters).";
-                    actionBtn.textContent = "Register & Continue";
-                    showStatus("New account detected. Create a password to register.", "info");
-                }
-                passwordInput.focus();
                 return false;
             }
 
-            // 3. STEP 2: PASSWORD VERIFICATION
+            // 3. STEP 2: SERVER LOGIN OR REGISTRATION
             const enteredPassword = passwordInput.value.trim();
             if (enteredPassword.length < 4) {
                 showStatus("Password must be at least 4 characters long.", "error");
                 return false;
             }
 
-            const storageKey = `nimo_${currentRole}_${currentIdentifier}`;
+            if (!isExistingAccount && !consentCheckbox.checked) {
+                showStatus("Please check the Data Privacy Notice (RA 10173) box to register.", "error");
+                consentCheckbox.focus();
+                return false;
+            }
 
-            if (isExistingAccount) {
-                const account = JSON.parse(localStorage.getItem(storageKey));
-                if (account && account.password === enteredPassword) {
-                    sessionStorage.setItem('nimo_active_user', JSON.stringify({
-                        id: currentIdentifier,
-                        role: currentRole
-                    }));
-                    showStatus("Login successful. Redirecting...", "success");
-                    setTimeout(() => {
-                        window.location.href = currentRole === 'student' ? 'student-dashboard.html' : 'personnel-dashboard.html';
-                    }, 500);
+            actionBtn.disabled = true;
+            try {
+                if (isExistingAccount) {
+                    const { ok, data } = await window.NimoApi.request('/api/auth/login', {
+                        method: 'POST',
+                        body: { role: currentRole, id: currentIdentifier, password: enteredPassword }
+                    });
+                    if (ok && data && data.status === 'success') {
+                        showStatus("Login successful. Redirecting...", "success");
+                        setTimeout(() => {
+                            window.location.href = currentRole === 'student' ? 'student-dashboard.html' : 'personnel-dashboard.html';
+                        }, 400);
+                    } else {
+                        showStatus(data?.message || "Incorrect password. Access denied.", "error");
+                        passwordInput.value = '';
+                        passwordInput.focus();
+                    }
                 } else {
-                    showStatus("Incorrect password. Access denied.", "error");
-                    passwordInput.value = '';
-                    passwordInput.focus();
+                    const { ok, data } = await window.NimoApi.request('/api/auth/register', {
+                        method: 'POST',
+                        body: {
+                            role: currentRole,
+                            id: currentIdentifier,
+                            password: enteredPassword,
+                            privacyConsent: consentCheckbox.checked
+                        }
+                    });
+                    if (ok && data && data.status === 'success') {
+                        showStatus("Account registered securely. Welcome to Hanapin Nimo.", "success");
+                        setTimeout(() => {
+                            window.location.href = currentRole === 'student' ? 'student-dashboard.html' : 'personnel-dashboard.html';
+                        }, 450);
+                    } else {
+                        showStatus(data?.message || "Could not complete registration.", "error");
+                    }
                 }
-            } else {
-                // Register account & trigger instant cloud push
-                localStorage.setItem(storageKey, JSON.stringify({ password: enteredPassword }));
-                sessionStorage.setItem('nimo_active_user', JSON.stringify({
-                    id: currentIdentifier,
-                    role: currentRole
-                }));
-
-                if (window.CloudSync && typeof window.CloudSync.pushNow === 'function') {
-                    window.CloudSync.pushNow();
-                }
-
-                showStatus("Account registered. Welcome to DNIHS Hanapin Nimo.", "success");
-                setTimeout(() => {
-                    window.location.href = currentRole === 'student' ? 'student-dashboard.html' : 'personnel-dashboard.html';
-                }, 600);
+            } catch {
+                showStatus("Unable to reach server. Please try again.", "error");
+            } finally {
+                actionBtn.disabled = false;
             }
             return false;
         }
@@ -293,15 +394,24 @@
         function resetForm() {
             const idInput = document.getElementById('idNumber');
             const passwordInput = document.getElementById('passwordInput');
+            const adminConfirmInput = document.getElementById('adminConfirmInput');
             const stepPasswordContainer = document.getElementById('step-password-container');
+            const adminConfirmContainer = document.getElementById('admin-confirm-container');
+            const consentContainer = document.getElementById('privacy-consent-container');
+            const consentCheckbox = document.getElementById('privacyConsentCheckbox');
             const backBtn = document.getElementById('back-btn');
             const actionBtn = document.getElementById('action-btn');
 
             idInput.disabled = false;
             idInput.value = '';
             passwordInput.value = '';
+            adminConfirmInput.value = '';
+            consentCheckbox.checked = false;
             stepPasswordContainer.classList.add('hidden');
+            adminConfirmContainer.classList.add('hidden');
+            consentContainer.classList.add('hidden');
             backBtn.classList.add('hidden');
+            adminNeedsSetup = false;
             actionBtn.textContent = currentRole === 'student' ? "Confirm & Check LRN" : currentRole === 'personnel' ? "Confirm DepEd ID" : "Authenticate Admin";
             hideStatus();
         }

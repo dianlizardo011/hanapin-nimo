@@ -1,0 +1,331 @@
+{
+  "stats": {
+    "firstStartedAt": "2026-12-23T04:48:13.880Z",
+    "lastBootAt": "2026-12-23T04:48:13.880Z",
+    "lastHeartbeatAt": "2026-12-23T04:48:13.880Z",
+    "totalStarts": 1,
+    "totalUptimeMs": 0,
+    "totalDowntimeMs": 0,
+    "failedRequests": 6,
+    "queueAnomalies": 0,
+    "securityEvents": 27,
+    "recoveryEvents": 1
+  },
+  "entries": [
+    {
+      "id": "LOG-1798001293880-902291",
+      "timestamp": "2026-12-23T04:48:13.880Z",
+      "category": "uptime",
+      "level": "info",
+      "actorRole": "system",
+      "code": "BOOT",
+      "message": "Server started (boot #1)."
+    },
+    {
+      "id": "LOG-1798001294189-8aac4a",
+      "timestamp": "2026-12-23T04:48:14.189Z",
+      "category": "recovery",
+      "level": "info",
+      "actorRole": "system",
+      "code": "PWD_MIGRATION",
+      "message": "Upgraded 6 account password(s) to salted scrypt hash."
+    },
+    {
+      "id": "LOG-1798001295071-806a8c",
+      "timestamp": "2026-12-23T04:48:15.071Z",
+      "category": "security",
+      "level": "warn",
+      "actorRole": "anonymous",
+      "code": "LEGACY_API_BLOCK",
+      "message": "Blocked legacy unauthenticated /api.php?action=pull call."
+    },
+    {
+      "id": "LOG-1798001297074-471290",
+      "timestamp": "2026-12-23T04:48:17.074Z",
+      "category": "security",
+      "level": "warn",
+      "actorRole": "anonymous",
+      "code": "LEGACY_API_BLOCK",
+      "message": "Blocked legacy unauthenticated /api.php?action=pull call."
+    },
+    {
+      "id": "LOG-1798001299055-527e16",
+      "timestamp": "2026-12-23T04:48:19.055Z",
+      "category": "security",
+      "level": "warn",
+      "actorRole": "anonymous",
+      "code": "LEGACY_API_BLOCK",
+      "message": "Blocked legacy unauthenticated /api.php?action=pull call."
+    },
+    {
+      "id": "LOG-1798001301066-9ef1bd",
+      "timestamp": "2026-12-23T04:48:21.066Z",
+      "category": "security",
+      "level": "warn",
+      "actorRole": "anonymous",
+      "code": "LEGACY_API_BLOCK",
+      "message": "Blocked legacy unauthenticated /api.php?action=pull call."
+    },
+    {
+      "id": "LOG-1798001303051-db34c2",
+      "timestamp": "2026-12-23T04:48:23.051Z",
+      "category": "security",
+      "level": "warn",
+      "actorRole": "anonymous",
+      "code": "LEGACY_API_BLOCK",
+      "message": "Blocked legacy unauthenticated /api.php?action=pull call."
+    },
+    {
+      "id": "LOG-1798001305041-f0e48d",
+      "timestamp": "2026-12-23T04:48:25.041Z",
+      "category": "security",
+      "level": "warn",
+      "actorRole": "anonymous",
+      "code": "LEGACY_API_BLOCK",
+      "message": "Blocked legacy unauthenticated /api.php?action=pull call."
+    },
+    {
+      "id": "LOG-1798001307072-157601",
+      "timestamp": "2026-12-23T04:48:27.072Z",
+      "category": "security",
+      "level": "warn",
+      "actorRole": "anonymous",
+      "code": "LEGACY_API_BLOCK",
+      "message": "Blocked legacy unauthenticated /api.php?action=pull call."
+    },
+    {
+      "id": "LOG-1798001309062-42b4a4",
+      "timestamp": "2026-12-23T04:48:29.062Z",
+      "category": "security",
+      "level": "warn",
+      "actorRole": "anonymous",
+      "code": "LEGACY_API_BLOCK",
+      "message": "Blocked legacy unauthenticated /api.php?action=pull call."
+    },
+    {
+      "id": "LOG-1798001311082-d771c5",
+      "timestamp": "2026-12-23T04:48:31.082Z",
+      "category": "security",
+      "level": "warn",
+      "actorRole": "anonymous",
+      "code": "LEGACY_API_BLOCK",
+      "message": "Blocked legacy unauthenticated /api.php?action=pull call."
+    },
+    {
+      "id": "LOG-1798001312527-5e0693",
+      "timestamp": "2026-12-23T04:48:32.527Z",
+      "category": "security",
+      "level": "warn",
+      "actorRole": "anonymous",
+      "code": "LEGACY_API_BLOCK",
+      "message": "Blocked legacy unauthenticated /api.php?action=pull call."
+    },
+    {
+      "id": "LOG-1798001312558-0e97cb",
+      "timestamp": "2026-12-23T04:48:32.558Z",
+      "category": "security",
+      "level": "warn",
+      "actorRole": "anonymous",
+      "code": "LEGACY_API_BLOCK",
+      "message": "Blocked legacy unauthenticated /api.php?action=push call."
+    },
+    {
+      "id": "LOG-1798001312580-6f19d9",
+      "timestamp": "2026-12-23T04:48:32.580Z",
+      "category": "error",
+      "level": "warn",
+      "actorRole": "anonymous",
+      "code": "401",
+      "message": "HTTP 401 on GET /api/state"
+    },
+    {
+      "id": "LOG-1798001312599-72a51c",
+      "timestamp": "2026-12-23T04:48:32.599Z",
+      "category": "error",
+      "level": "warn",
+      "actorRole": "anonymous",
+      "code": "401",
+      "message": "HTTP 401 on GET /api/admin/overview"
+    },
+    {
+      "id": "LOG-1798001312619-7a9462",
+      "timestamp": "2026-12-23T04:48:32.619Z",
+      "category": "error",
+      "level": "warn",
+      "actorRole": "anonymous",
+      "code": "401",
+      "message": "HTTP 401 on GET /api/admin/logs.csv"
+    },
+    {
+      "id": "LOG-1798001312656-93a3e2",
+      "timestamp": "2026-12-23T04:48:32.656Z",
+      "category": "security",
+      "level": "warn",
+      "actorRole": "anonymous",
+      "code": "CSRF_BLOCK",
+      "message": "Blocked cross-origin POST /auth/check."
+    },
+    {
+      "id": "LOG-1798001312657-220e74",
+      "timestamp": "2026-12-23T04:48:32.657Z",
+      "category": "error",
+      "level": "warn",
+      "actorRole": "anonymous",
+      "code": "403",
+      "message": "HTTP 403 on POST /api/auth/check"
+    },
+    {
+      "id": "LOG-1798001313044-8748fd",
+      "timestamp": "2026-12-23T04:48:33.044Z",
+      "category": "security",
+      "level": "warn",
+      "actorRole": "anonymous",
+      "code": "LEGACY_API_BLOCK",
+      "message": "Blocked legacy unauthenticated /api.php?action=pull call."
+    },
+    {
+      "id": "LOG-1798001315060-d5ae0a",
+      "timestamp": "2026-12-23T04:48:35.060Z",
+      "category": "security",
+      "level": "warn",
+      "actorRole": "anonymous",
+      "code": "LEGACY_API_BLOCK",
+      "message": "Blocked legacy unauthenticated /api.php?action=pull call."
+    },
+    {
+      "id": "LOG-1798001317046-5e17a2",
+      "timestamp": "2026-12-23T04:48:37.046Z",
+      "category": "security",
+      "level": "warn",
+      "actorRole": "anonymous",
+      "code": "LEGACY_API_BLOCK",
+      "message": "Blocked legacy unauthenticated /api.php?action=pull call."
+    },
+    {
+      "id": "LOG-1798001319071-b4ce69",
+      "timestamp": "2026-12-23T04:48:39.071Z",
+      "category": "security",
+      "level": "warn",
+      "actorRole": "anonymous",
+      "code": "LEGACY_API_BLOCK",
+      "message": "Blocked legacy unauthenticated /api.php?action=pull call."
+    },
+    {
+      "id": "LOG-1798001321061-53bc40",
+      "timestamp": "2026-12-23T04:48:41.061Z",
+      "category": "security",
+      "level": "warn",
+      "actorRole": "anonymous",
+      "code": "LEGACY_API_BLOCK",
+      "message": "Blocked legacy unauthenticated /api.php?action=pull call."
+    },
+    {
+      "id": "LOG-1798001323049-130a54",
+      "timestamp": "2026-12-23T04:48:43.049Z",
+      "category": "security",
+      "level": "warn",
+      "actorRole": "anonymous",
+      "code": "LEGACY_API_BLOCK",
+      "message": "Blocked legacy unauthenticated /api.php?action=pull call."
+    },
+    {
+      "id": "LOG-1798001325065-672ff6",
+      "timestamp": "2026-12-23T04:48:45.065Z",
+      "category": "security",
+      "level": "warn",
+      "actorRole": "anonymous",
+      "code": "LEGACY_API_BLOCK",
+      "message": "Blocked legacy unauthenticated /api.php?action=pull call."
+    },
+    {
+      "id": "LOG-1798001327066-b1ab93",
+      "timestamp": "2026-12-23T04:48:47.066Z",
+      "category": "security",
+      "level": "warn",
+      "actorRole": "anonymous",
+      "code": "LEGACY_API_BLOCK",
+      "message": "Blocked legacy unauthenticated /api.php?action=pull call."
+    },
+    {
+      "id": "LOG-1798001329063-ebc204",
+      "timestamp": "2026-12-23T04:48:49.063Z",
+      "category": "security",
+      "level": "warn",
+      "actorRole": "anonymous",
+      "code": "LEGACY_API_BLOCK",
+      "message": "Blocked legacy unauthenticated /api.php?action=pull call."
+    },
+    {
+      "id": "LOG-1798001331038-596fde",
+      "timestamp": "2026-12-23T04:48:51.038Z",
+      "category": "security",
+      "level": "warn",
+      "actorRole": "anonymous",
+      "code": "LEGACY_API_BLOCK",
+      "message": "Blocked legacy unauthenticated /api.php?action=pull call."
+    },
+    {
+      "id": "LOG-1798001333064-54c1d3",
+      "timestamp": "2026-12-23T04:48:53.064Z",
+      "category": "security",
+      "level": "warn",
+      "actorRole": "anonymous",
+      "code": "LEGACY_API_BLOCK",
+      "message": "Blocked legacy unauthenticated /api.php?action=pull call."
+    },
+    {
+      "id": "LOG-1798001335065-82f7b6",
+      "timestamp": "2026-12-23T04:48:55.065Z",
+      "category": "security",
+      "level": "warn",
+      "actorRole": "anonymous",
+      "code": "LEGACY_API_BLOCK",
+      "message": "Blocked legacy unauthenticated /api.php?action=pull call."
+    },
+    {
+      "id": "LOG-1798001337056-3e8209",
+      "timestamp": "2026-12-23T04:48:57.056Z",
+      "category": "security",
+      "level": "warn",
+      "actorRole": "anonymous",
+      "code": "LEGACY_API_BLOCK",
+      "message": "Blocked legacy unauthenticated /api.php?action=pull call."
+    },
+    {
+      "id": "LOG-1798001339056-c7c099",
+      "timestamp": "2026-12-23T04:48:59.056Z",
+      "category": "security",
+      "level": "warn",
+      "actorRole": "anonymous",
+      "code": "LEGACY_API_BLOCK",
+      "message": "Blocked legacy unauthenticated /api.php?action=pull call."
+    },
+    {
+      "id": "LOG-1798001340423-d7b2d2",
+      "timestamp": "2026-12-23T04:49:00.423Z",
+      "category": "error",
+      "level": "warn",
+      "actorRole": "anonymous",
+      "code": "400",
+      "message": "HTTP 400 on POST /api/auth/register"
+    },
+    {
+      "id": "LOG-1798001340491-6fe80a",
+      "timestamp": "2026-12-23T04:49:00.491Z",
+      "category": "security",
+      "level": "warn",
+      "actorRole": "student",
+      "code": "LOGIN_FAIL",
+      "message": "Failed login attempt for student ID 109876543210."
+    },
+    {
+      "id": "LOG-1798001340492-9f23d5",
+      "timestamp": "2026-12-23T04:49:00.492Z",
+      "category": "error",
+      "level": "warn",
+      "actorRole": "anonymous",
+      "code": "401",
+      "message": "HTTP 401 on POST /api/auth/login"
+    }
+  ]
+}

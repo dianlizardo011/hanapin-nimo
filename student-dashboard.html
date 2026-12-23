@@ -4,12 +4,18 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Hanapin Nimo - Student Dashboard (DNIHS)</title>
-    <link rel="stylesheet" href="style.css?v=5">
-    <script src="seed-data.js?v=5"></script>
-    <script src="ui-dialogs.js?v=5"></script>
-    <script src="cloud-sync.js?v=5"></script>
+    <link rel="stylesheet" href="style.css?v=7">
+    <script src="ui-dialogs.js?v=6"></script>
+    <script src="cloud-sync.js?v=6"></script>
 </head>
 <body>
+    <div class="ocean-ambient" aria-hidden="true">
+        <div class="bubble"></div>
+        <div class="bubble"></div>
+        <div class="bubble"></div>
+        <div class="bubble"></div>
+        <div class="bubble"></div>
+    </div>
     <header class="app-navbar">
         <div class="brand-container">
             <div class="dual-logo-box">
@@ -134,86 +140,85 @@
 
     <script>
         let activeUser = null;
-        try {
-            activeUser = JSON.parse(sessionStorage.getItem('nimo_active_user'));
-        } catch (e) {
-            activeUser = null;
-        }
-        const isAuthorizedStudent = !!(activeUser && activeUser.role === 'student');
-        if (!isAuthorizedStudent) {
-            window.location.href = 'index.html';
-        } else {
-            document.getElementById('student-lrn-display').textContent = `LRN: ${activeUser.id}`;
-        }
+        let isAuthorizedStudent = false;
+        let pollTimer = null;
         let selectedPersonnelId = null;
         let currentStatusRequestId = null;
+        let latestState = {
+            personnel_directory: [],
+            my_requests: [],
+            my_active_ticket: null
+        };
 
         function handleSchoolLogoError(img) {
             img.onerror = null;
             img.src = "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='50' cy='50' r='48' fill='%231e3a8a' stroke='%23f59e0b' stroke-width='4'/><text x='50' y='58' font-size='22' font-weight='bold' text-anchor='middle' fill='%23ffffff'>DNIHS</text></svg>";
         }
 
-        // STRICT 1-REQUEST RULE: Check if student already has a pending or active queue
         function studentHasActiveCommitment() {
-            const requests = JSON.parse(localStorage.getItem('nimo_requests')) || [];
-            const hasPending = requests.some(r => r.studentId === activeUser.id && r.status === 'pending');
-
-            const directory = JSON.parse(localStorage.getItem('nimo_personnel_directory')) || [];
-            const hasQueue = directory.some(p => Array.isArray(p.activeQueue) && p.activeQueue.some(q => q.studentId === activeUser.id));
-
+            const hasPending = latestState.my_requests.some(r => r && r.status === 'pending');
+            const hasQueue = Boolean(latestState.my_active_ticket);
             return hasPending || hasQueue;
         }
 
-        // AUTO-CANCEL ON STUDENT LOGOUT
-        async function handleStudentLogout() {
+        function handleUnauthorized() {
+            isAuthorizedStudent = false;
+            if (pollTimer) {
+                clearInterval(pollTimer);
+                pollTimer = null;
+            }
+            window.location.href = 'index.html';
+        }
+
+        async function refreshState() {
+            if (!isAuthorizedStudent) return;
+            try {
+                const { ok, status, data } = await window.NimoApi.getState();
+                if (status === 401 || status === 403) {
+                    handleUnauthorized();
+                    return;
+                }
+                if (!ok || !data) return;
+
+                latestState = {
+                    personnel_directory: Array.isArray(data.personnel_directory) ? data.personnel_directory : [],
+                    my_requests: Array.isArray(data.my_requests) ? data.my_requests : [],
+                    my_active_ticket: data.my_active_ticket || null
+                };
+
+                renderStatusAndQueue();
+                const q = document.getElementById('search-input').value;
+                renderPersonnel(q);
+            } catch {
+                // Keep last rendered state while offline
+            }
+        }
+
+        function handleStudentLogout() {
             customConfirm(
                 "Logging out will automatically cancel any ongoing queue ticket or pending request you have. Proceed to log out?",
                 async () => {
-                    // 1. Cancel pending requests
-                    const requests = JSON.parse(localStorage.getItem('nimo_requests')) || [];
-                    requests.forEach(r => {
-                        if (r.studentId === activeUser.id && (r.status === 'pending' || r.status === 'accepted')) {
-                            r.status = 'cancelled_by_student';
-                            r.note += " [Student Logged Out]";
-                        }
-                    });
-                    localStorage.setItem('nimo_requests', JSON.stringify(requests));
-
-                    // 2. Remove student from active queue (and clear servingTicket if they were being served)
-                    const directory = JSON.parse(localStorage.getItem('nimo_personnel_directory')) || [];
-                    directory.forEach(p => {
-                        if (Array.isArray(p.activeQueue)) {
-                            const removed = p.activeQueue.filter(t => t.studentId === activeUser.id);
-                            if (removed.some(t => t.ticketNumber === p.servingTicket)) {
-                                p.servingTicket = null;
-                            }
-                            p.activeQueue = p.activeQueue.filter(t => t.studentId !== activeUser.id);
-                        }
-                    });
-                    localStorage.setItem('nimo_personnel_directory', JSON.stringify(directory));
-
-                    // Push instantly to cloud
-                    if (window.CloudSync) {
-                        await window.CloudSync.pushNow();
+                    try {
+                        await window.NimoApi.request('/api/student/logout-cleanup', { method: 'POST' });
+                    } catch {
+                        // Proceed to portal login
                     }
-
-                    sessionStorage.removeItem('nimo_active_user');
-                    window.location.href = 'index.html';
+                    handleUnauthorized();
                 },
                 "Confirm Logout"
             );
         }
 
-        function loadPersonnel(filterText = '') {
+        function renderPersonnel(filterText = '') {
             if (!isAuthorizedStudent) return;
             const listContainer = document.getElementById('personnel-list');
-            const directory = JSON.parse(localStorage.getItem('nimo_personnel_directory')) || [];
+            const directory = latestState.personnel_directory;
             listContainer.innerHTML = '';
 
             const isAlreadyCommitted = studentHasActiveCommitment();
+            const term = filterText.toLowerCase();
 
             const filtered = directory.filter(p => {
-                const term = filterText.toLowerCase();
                 const matchName = p.name ? p.name.toLowerCase().includes(term) : false;
                 const matchOffice = p.office ? p.office.toLowerCase().includes(term) : false;
                 const matchServices = Array.isArray(p.services)
@@ -237,12 +242,11 @@
                 card.className = 'card';
 
                 let statusBadgeClass = 'status-available';
-                let isAvailable = (p.status === 'Available');
-
+                const isAvailable = (p.status === 'Available');
                 if (p.status === 'Busy') statusBadgeClass = 'status-busy';
                 if (p.status === 'Out of Office') statusBadgeClass = 'status-out';
 
-                const waitingCount = Array.isArray(p.activeQueue) ? p.activeQueue.length : 0;
+                const waitingCount = Number(p.waitingCount) || 0;
                 const servicesList = Array.isArray(p.services) ? p.services : ['General Inquiry'];
                 const defaultAvatar = "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='50' cy='50' r='50' fill='%23e0f2fe'/><text x='50' y='62' font-size='32' font-family='sans-serif' font-weight='bold' text-anchor='middle' fill='%230284c7'>?</text></svg>";
                 const photoSrc = sanitizeImageSrc(p.photo, defaultAvatar);
@@ -298,7 +302,7 @@
 
         function filterPersonnel() {
             const query = document.getElementById('search-input').value;
-            loadPersonnel(query);
+            renderPersonnel(query);
         }
 
         function openRequestModal(personnelId) {
@@ -307,11 +311,10 @@
                 return;
             }
 
-            const directory = JSON.parse(localStorage.getItem('nimo_personnel_directory')) || [];
-            const personnel = directory.find(p => p.id === personnelId);
+            const personnel = latestState.personnel_directory.find(p => String(p.id) === String(personnelId));
             if (!personnel) return;
 
-            selectedPersonnelId = personnelId;
+            selectedPersonnelId = personnel.id;
             document.getElementById('modal-target-name').textContent = `${personnel.name} (${personnel.office})`;
 
             const select = document.getElementById('modal-service-select');
@@ -344,41 +347,52 @@
                 return;
             }
 
-            const requests = JSON.parse(localStorage.getItem('nimo_requests')) || [];
-            requests.push({
-                requestId: 'REQ-' + Date.now(),
-                studentId: activeUser.id,
-                personnelId: selectedPersonnelId,
-                service: service,
-                note: note,
-                status: 'pending',
-                createdAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-                timestamp: Date.now()
-            });
+            try {
+                const { ok, status, data } = await window.NimoApi.request('/api/student/requests', {
+                    method: 'POST',
+                    body: {
+                        personnelId: String(selectedPersonnelId),
+                        service,
+                        note
+                    }
+                });
+                if (status === 401) {
+                    handleUnauthorized();
+                    return;
+                }
+                if (!ok) {
+                    customAlert(data?.message || "Could not submit your request.", "Request Blocked", "warning");
+                    return;
+                }
 
-            localStorage.setItem('nimo_requests', JSON.stringify(requests));
-            if (window.CloudSync) await window.CloudSync.pushNow();
-
-            closeRequestModal();
-            pollState();
-            loadPersonnel(document.getElementById('search-input').value);
-            customAlert("Your request has been sent. Waiting for personnel response.", "Request Sent", "success");
+                closeRequestModal();
+                await refreshState();
+                customAlert("Your request has been sent. Waiting for personnel response.", "Request Sent", "success");
+            } catch {
+                customAlert("Connection error. Please try again.", "Network Error", "error");
+            }
         }
 
-        async function cancelPendingRequest() {
+        function cancelPendingRequest() {
+            const myReq = latestState.my_requests.slice().reverse().find(r => r && r.status === 'pending');
+            if (!myReq) return;
+
             customConfirm(
                 "Are you sure you want to cancel your pending consultation request?",
                 async () => {
-                    const requests = JSON.parse(localStorage.getItem('nimo_requests')) || [];
-                    const myReq = requests.slice().reverse().find(r => r.studentId === activeUser.id && r.status === 'pending');
-                    if (myReq) {
-                        myReq.status = 'cancelled_by_student';
-                        localStorage.setItem('nimo_requests', JSON.stringify(requests));
-                        if (window.CloudSync) await window.CloudSync.pushNow();
+                    try {
+                        const { ok, data } = await window.NimoApi.request(`/api/student/requests/${encodeURIComponent(myReq.requestId)}/cancel`, {
+                            method: 'POST'
+                        });
+                        if (!ok) {
+                            customAlert(data?.message || "Could not cancel request.", "Error", "error");
+                            return;
+                        }
+                        await refreshState();
+                        customAlert("Request cancelled. You can now request another personnel.", "Cancelled", "info");
+                    } catch {
+                        customAlert("Connection error. Please try again.", "Network Error", "error");
                     }
-                    pollState();
-                    loadPersonnel(document.getElementById('search-input').value);
-                    customAlert("Request cancelled. You can now request another personnel.", "Cancelled", "info");
                 },
                 "Cancel Consultation Request"
             );
@@ -391,10 +405,9 @@
             document.getElementById('request-status-banner').classList.add('hidden');
         }
 
-        function pollState() {
+        function renderStatusAndQueue() {
             if (!isAuthorizedStudent) return;
-            const requests = JSON.parse(localStorage.getItem('nimo_requests')) || [];
-            const myRequest = requests.slice().reverse().find(r => r.studentId === activeUser.id);
+            const myRequest = latestState.my_requests.slice().reverse()[0] || null;
             const statusBanner = document.getElementById('request-status-banner');
             const statusIcon = document.getElementById('request-status-icon');
             const queuePanel = document.getElementById('live-queue-container');
@@ -435,36 +448,19 @@
                 statusBanner.classList.add('hidden');
             }
 
-            // Virtual Queue Monitor
-            const directory = JSON.parse(localStorage.getItem('nimo_personnel_directory')) || [];
-            let myActiveTicket = null;
-            let activePersonnel = null;
-
-            for (let p of directory) {
-                if (Array.isArray(p.activeQueue)) {
-                    const ticket = p.activeQueue.find(t => t.studentId === activeUser.id);
-                    if (ticket) {
-                        myActiveTicket = ticket;
-                        activePersonnel = p;
-                        break;
-                    }
-                }
-            }
-
-            if (myActiveTicket && activePersonnel) {
+            // Virtual Queue Monitor (privacy-minimized: student receives only their own ticket & counts)
+            const myTicket = latestState.my_active_ticket;
+            if (myTicket) {
                 queuePanel.classList.remove('hidden');
-                document.getElementById('queue-personnel-name').textContent = `Consulting: ${activePersonnel.name}`;
-                document.getElementById('my-ticket-number').textContent = `#${myActiveTicket.ticketNumber}`;
-                document.getElementById('current-serving-number').textContent = activePersonnel.servingTicket ? `#${activePersonnel.servingTicket}` : 'None';
-
-                const myIndex = activePersonnel.activeQueue.findIndex(t => t.ticketNumber === myActiveTicket.ticketNumber);
-                document.getElementById('students-ahead-count').textContent = myIndex;
+                document.getElementById('queue-personnel-name').textContent = `Consulting: ${myTicket.personnelName}`;
+                document.getElementById('my-ticket-number').textContent = `#${myTicket.ticketNumber}`;
+                document.getElementById('current-serving-number').textContent = myTicket.servingTicket ? `#${myTicket.servingTicket}` : 'None';
+                document.getElementById('students-ahead-count').textContent = myTicket.studentsAhead;
 
                 const turnBanner = document.getElementById('turn-alert-banner');
-                if (activePersonnel.servingTicket === myActiveTicket.ticketNumber) {
+                if (myTicket.servingTicket === myTicket.ticketNumber) {
                     turnBanner.classList.remove('hidden');
-                    const targetLocation = myActiveTicket.meetingLocation || activePersonnel.office;
-                    document.getElementById('destination-office').textContent = `${targetLocation} (${activePersonnel.name})`;
+                    document.getElementById('destination-office').textContent = `${myTicket.meetingLocation || myTicket.office} (${myTicket.personnelName})`;
                 } else {
                     turnBanner.classList.add('hidden');
                 }
@@ -473,26 +469,21 @@
             }
         }
 
-        async function leaveQueue() {
+        function leaveQueue() {
             customConfirm(
                 "Are you sure you want to cancel your ticket and leave the queue?",
                 async () => {
-                    const directory = JSON.parse(localStorage.getItem('nimo_personnel_directory')) || [];
-                    directory.forEach(p => {
-                        if (Array.isArray(p.activeQueue)) {
-                            const removed = p.activeQueue.filter(t => t.studentId === activeUser.id);
-                            if (removed.some(t => t.ticketNumber === p.servingTicket)) {
-                                p.servingTicket = null;
-                            }
-                            p.activeQueue = p.activeQueue.filter(t => t.studentId !== activeUser.id);
+                    try {
+                        const { ok, data } = await window.NimoApi.request('/api/student/queue/leave', { method: 'POST' });
+                        if (!ok) {
+                            customAlert(data?.message || "Could not leave queue.", "Error", "error");
+                            return;
                         }
-                    });
-                    localStorage.setItem('nimo_personnel_directory', JSON.stringify(directory));
-                    if (window.CloudSync) await window.CloudSync.pushNow();
-
-                    pollState();
-                    loadPersonnel(document.getElementById('search-input').value);
-                    customAlert("You have left the virtual queue. You can now request another personnel.", "Queue Left", "info");
+                        await refreshState();
+                        customAlert("You have left the virtual queue. You can now request another personnel.", "Queue Left", "info");
+                    } catch {
+                        customAlert("Connection error. Please try again.", "Network Error", "error");
+                    }
                 },
                 "Leave Virtual Queue",
                 "Yes, Leave Queue",
@@ -500,15 +491,18 @@
             );
         }
 
-        if (isAuthorizedStudent) {
-            loadPersonnel();
-            pollState();
-            setInterval(() => {
-                pollState();
-                const q = document.getElementById('search-input').value;
-                loadPersonnel(q);
-            }, 1500);
-        }
+        (async function bootstrapStudent() {
+            const session = await window.NimoApi.getSession();
+            if (!session.authenticated || session.role !== 'student') {
+                handleUnauthorized();
+                return;
+            }
+            activeUser = session;
+            isAuthorizedStudent = true;
+            document.getElementById('student-lrn-display').textContent = `LRN: ${activeUser.id}`;
+            await refreshState();
+            pollTimer = setInterval(refreshState, 2000);
+        })();
     </script>
 </body>
 </html>

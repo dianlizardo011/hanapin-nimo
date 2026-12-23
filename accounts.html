@@ -4,12 +4,18 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Hanapin Nimo - Administrator Suite (DNIHS)</title>
-    <link rel="stylesheet" href="style.css?v=5">
-    <script src="seed-data.js?v=5"></script>
-    <script src="ui-dialogs.js?v=5"></script>
-    <script src="cloud-sync.js?v=5"></script>
+    <link rel="stylesheet" href="style.css?v=7">
+    <script src="ui-dialogs.js?v=6"></script>
+    <script src="cloud-sync.js?v=6"></script>
 </head>
 <body class="admin-page">
+    <div class="ocean-ambient" aria-hidden="true">
+        <div class="bubble"></div>
+        <div class="bubble"></div>
+        <div class="bubble"></div>
+        <div class="bubble"></div>
+        <div class="bubble"></div>
+    </div>
     <div id="dashboard-content" class="admin-card">
         <div class="admin-header">
             <div>
@@ -19,10 +25,10 @@
                 </h1>
                 <p>Management Mode · Dayap National Integrated High School</p>
             </div>
-            <a href="index.html" class="logout-btn">
+            <button type="button" onclick="exitAdmin()" class="logout-btn">
                 <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/></svg>
                 Exit Admin
-            </a>
+            </button>
         </div>
 
         <!-- Navigation Tabs -->
@@ -38,6 +44,10 @@
             <button type="button" class="tab-btn" id="tab-btn-personnel" onclick="switchAdminTab('personnel')" role="tab">
                 <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="16" height="20" x="4" y="2" rx="2" ry="2"/><path d="M9 22v-4h6v4"/><path d="M8 6h.01"/><path d="M16 6h.01"/><path d="M12 6h.01"/><path d="M12 10h.01"/><path d="M12 14h.01"/><path d="M16 10h.01"/><path d="M16 14h.01"/><path d="M8 10h.01"/><path d="M8 14h.01"/></svg>
                 Personnel Accounts
+            </button>
+            <button type="button" class="tab-btn" id="tab-btn-logs" onclick="switchAdminTab('logs')" role="tab">
+                <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+                System Logs
             </button>
         </div>
 
@@ -72,117 +82,219 @@
             </div>
             <div id="personnel-list-container" class="admin-list"></div>
         </div>
+
+        <!-- TAB 4: RELIABILITY & TRIAL SYSTEM LOGS -->
+        <div id="tab-content-logs" class="hidden">
+            <div class="logs-stats-grid">
+                <div class="log-stat-card is-success">
+                    <div class="log-stat-label">System Uptime</div>
+                    <div class="log-stat-value" id="log-stat-uptime">--%</div>
+                </div>
+                <div class="log-stat-card">
+                    <div class="log-stat-label">Server Starts</div>
+                    <div class="log-stat-value" id="log-stat-starts">0</div>
+                </div>
+                <div class="log-stat-card is-danger">
+                    <div class="log-stat-label">Failed Requests</div>
+                    <div class="log-stat-value" id="log-stat-errors">0</div>
+                </div>
+                <div class="log-stat-card is-orange">
+                    <div class="log-stat-label">Queue Anomalies</div>
+                    <div class="log-stat-value" id="log-stat-anomalies">0</div>
+                </div>
+            </div>
+
+            <div class="logs-toolbar">
+                <div class="logs-filter-group">
+                    <label for="logs-category-filter" class="admin-count">Category:</label>
+                    <select id="logs-category-filter" class="logs-select" onchange="loadSystemLogs()">
+                        <option value="all">All Events</option>
+                        <option value="uptime">Uptime</option>
+                        <option value="error">Errors</option>
+                        <option value="queue">Queue</option>
+                        <option value="security">Security</option>
+                        <option value="recovery">Recovery</option>
+                    </select>
+                    <button type="button" onclick="loadSystemLogs()" class="ghost-btn">Refresh</button>
+                </div>
+                <div class="logs-filter-group">
+                    <button type="button" onclick="exportLogsCsv()" class="btn-request" style="width: auto; padding: 0.45rem 0.85rem; font-size: 0.78rem;">
+                        <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
+                        Export CSV
+                    </button>
+                    <button type="button" onclick="clearSystemLogs()" class="logout-btn">Clear Logs</button>
+                </div>
+            </div>
+
+            <div class="logs-table-wrap">
+                <table class="logs-table">
+                    <thead>
+                        <tr>
+                            <th>Timestamp</th>
+                            <th>Category</th>
+                            <th>Actor</th>
+                            <th>Event Summary</th>
+                        </tr>
+                    </thead>
+                    <tbody id="logs-table-body"></tbody>
+                </table>
+            </div>
+        </div>
     </div>
 
     <script>
-        function safeParseStorage(key, fallback) {
-            try {
-                const raw = localStorage.getItem(key);
-                if (!raw) return fallback;
-                const parsed = JSON.parse(raw);
-                return parsed === null || parsed === undefined ? fallback : parsed;
-            } catch (e) {
-                return fallback;
-            }
-        }
+        let isAdminAuthenticated = false;
+        let currentTab = 'students';
+        let overviewData = { students: [], whitelist: [], personnel: [] };
 
-        const isAdminAuthenticated = localStorage.getItem('hanapin_nimo_admin_authenticated') === 'true';
-        if (!isAdminAuthenticated) {
+        function handleUnauthorized() {
+            isAdminAuthenticated = false;
             window.location.href = 'index.html';
         }
 
-        function switchAdminTab(tab) {
-            document.getElementById('tab-content-students').classList.add('hidden');
-            document.getElementById('tab-content-whitelist').classList.add('hidden');
-            document.getElementById('tab-content-personnel').classList.add('hidden');
+        async function exitAdmin() {
+            try {
+                await window.NimoApi.request('/api/auth/logout', { method: 'POST' });
+            } catch {
+                // Proceed to portal login
+            }
+            handleUnauthorized();
+        }
 
-            document.getElementById('tab-btn-students').classList.remove('active');
-            document.getElementById('tab-btn-whitelist').classList.remove('active');
-            document.getElementById('tab-btn-personnel').classList.remove('active');
+        async function loadOverview() {
+            if (!isAdminAuthenticated) return;
+            try {
+                const { ok, status, data } = await window.NimoApi.request('/api/admin/overview');
+                if (status === 401 || status === 403) {
+                    handleUnauthorized();
+                    return;
+                }
+                if (!ok || !data) return;
+                overviewData = {
+                    students: Array.isArray(data.students) ? data.students : [],
+                    whitelist: Array.isArray(data.whitelist) ? data.whitelist : [],
+                    personnel: Array.isArray(data.personnel) ? data.personnel : []
+                };
+                if (currentTab === 'students') renderStudents();
+                if (currentTab === 'whitelist') renderWhitelist();
+                if (currentTab === 'personnel') renderPersonnel();
+            } catch {
+                // Keep existing view if offline
+            }
+        }
+
+        function switchAdminTab(tab) {
+            currentTab = tab;
+            ['students', 'whitelist', 'personnel', 'logs'].forEach(name => {
+                document.getElementById(`tab-content-${name}`).classList.add('hidden');
+                document.getElementById(`tab-btn-${name}`).classList.remove('active');
+            });
+
+            document.getElementById(`tab-content-${tab}`).classList.remove('hidden');
+            document.getElementById(`tab-btn-${tab}`).classList.add('active');
 
             if (tab === 'students') {
-                document.getElementById('tab-content-students').classList.remove('hidden');
-                document.getElementById('tab-btn-students').classList.add('active');
                 renderStudents();
+                loadOverview();
             } else if (tab === 'whitelist') {
-                document.getElementById('tab-content-whitelist').classList.remove('hidden');
-                document.getElementById('tab-btn-whitelist').classList.add('active');
                 renderWhitelist();
+                loadOverview();
             } else if (tab === 'personnel') {
-                document.getElementById('tab-content-personnel').classList.remove('hidden');
-                document.getElementById('tab-btn-personnel').classList.add('active');
                 renderPersonnel();
+                loadOverview();
+            } else if (tab === 'logs') {
+                loadSystemLogs();
             }
         }
 
         function renderStudents() {
             const container = document.getElementById('student-list-container');
             const countLabel = document.getElementById('student-account-count');
-            const suspendedList = safeParseStorage('nimo_suspended_students', []);
+            const students = overviewData.students;
             container.innerHTML = '';
-            let count = 0;
+            countLabel.textContent = `Registered Students: ${students.length}`;
 
-            for (let i = 0; i < localStorage.length; i++) {
-                const key = localStorage.key(i);
-                if (key && key.startsWith('nimo_student_')) {
-                    const data = safeParseStorage(key, null);
-                    if (!data) continue;
-                    count++;
-                    const lrn = key.replace('nimo_student_', '');
-                    const isSuspended = suspendedList.includes(lrn);
-
-                    const card = document.createElement('div');
-                    card.className = 'admin-row';
-                    card.innerHTML = `
-                        <div class="tabular-nums">
-                            <strong style="color: var(--nemo-navy);">LRN ${escapeHtml(lrn)}</strong>
-                            <span style="margin-left: 0.5rem; color: var(--text-muted);">Password: <strong style="color: var(--text-dark);">${escapeHtml(data.password)}</strong></span>
-                            ${isSuspended ? `<span class="status-badge status-out" style="margin-left: 0.5rem;">Suspended</span>` : ''}
-                        </div>
-                        <div class="admin-row-actions">
-                            <button type="button" class="ghost-btn js-suspend-btn">
-                                ${isSuspended ? 'Unsuspend' : 'Suspend'}
-                            </button>
-                            <button type="button" class="ghost-btn js-reset-pass-btn">Reset Pass</button>
-                            <button type="button" class="logout-btn js-delete-student-btn">Delete</button>
-                        </div>
-                    `;
-                    card.querySelector('.js-suspend-btn').onclick = () => toggleSuspendStudent(lrn);
-                    card.querySelector('.js-reset-pass-btn').onclick = () => changePasswordModal(key);
-                    card.querySelector('.js-delete-student-btn').onclick = () => deleteStudentModal(key);
-                    container.appendChild(card);
-                }
-            }
-            countLabel.textContent = `Registered Students: ${count}`;
-            if (count === 0) {
+            if (students.length === 0) {
                 container.innerHTML = `<div style="text-align:center; padding: 2rem; color: var(--text-muted); font-size: 0.82rem;">No student accounts registered yet.</div>`;
+                return;
+            }
+
+            students.forEach(s => {
+                const card = document.createElement('div');
+                card.className = 'admin-row';
+                card.innerHTML = `
+                    <div class="tabular-nums">
+                        <strong style="color: var(--nemo-navy);">LRN ${escapeHtml(s.lrn)}</strong>
+                        <span class="protected-pill" style="margin-left: 0.5rem;">${nimoIcon('lock', 'icon-sm')} ${escapeHtml(s.passwordStatus)}</span>
+                        ${s.suspended ? `<span class="status-badge status-out" style="margin-left: 0.4rem;">Suspended</span>` : ''}
+                    </div>
+                    <div class="admin-row-actions">
+                        <button type="button" class="ghost-btn js-suspend-btn">
+                            ${s.suspended ? 'Unsuspend' : 'Suspend'}
+                        </button>
+                        <button type="button" class="ghost-btn js-reset-pass-btn">Reset Pass</button>
+                        <button type="button" class="logout-btn js-delete-student-btn">Delete</button>
+                    </div>
+                `;
+                card.querySelector('.js-suspend-btn').onclick = () => toggleSuspendStudent(s.lrn);
+                card.querySelector('.js-reset-pass-btn').onclick = () => changePasswordModal('student', s.lrn);
+                card.querySelector('.js-delete-student-btn').onclick = () => deleteAccountModal('student', s.lrn);
+                container.appendChild(card);
+            });
+        }
+
+        async function toggleSuspendStudent(lrn) {
+            try {
+                const { ok, status, data } = await window.NimoApi.request(`/api/admin/students/${encodeURIComponent(lrn)}/suspend`, {
+                    method: 'POST'
+                });
+                if (status === 401 || status === 403) {
+                    handleUnauthorized();
+                    return;
+                }
+                if (!ok) {
+                    customAlert(data?.message || "Could not update student status.", "Error", "error");
+                    return;
+                }
+                await loadOverview();
+                if (data.suspended) {
+                    customAlert(`Student LRN ${lrn} has been suspended from accessing Hanapin Nimo.`, "Student Suspended", "ban");
+                } else {
+                    customAlert(`Student LRN ${lrn} has been unsuspended.`, "Access Restored", "success");
+                }
+            } catch {
+                customAlert("Connection error. Please try again.", "Network Error", "error");
             }
         }
 
-        function toggleSuspendStudent(lrn) {
-            let suspended = safeParseStorage('nimo_suspended_students', []);
-            if (suspended.includes(lrn)) {
-                suspended = suspended.filter(id => id !== lrn);
-                customAlert(`Student LRN ${lrn} has been unsuspended.`, "Access Restored", "success");
-            } else {
-                suspended.push(lrn);
-                customAlert(`Student LRN ${lrn} has been suspended from accessing Hanapin Nimo.`, "Student Suspended", "ban");
-            }
-            localStorage.setItem('nimo_suspended_students', JSON.stringify(suspended));
-            renderStudents();
-        }
-
-        function changePasswordModal(key) {
+        function changePasswordModal(role, id) {
             customPrompt(
-                "Enter the new password for this account (minimum 4 characters):",
-                (newPass) => {
-                    if (newPass && newPass.length >= 4) {
-                        localStorage.setItem(key, JSON.stringify({ password: newPass }));
-                        customAlert("Password successfully updated!", "Updated", "success");
-                        renderStudents();
-                        renderPersonnel();
-                    } else {
+                "Enter the new password for this account (minimum 4 characters, stored hashed):",
+                async (newPass) => {
+                    if (!newPass || newPass.length < 4) {
                         customAlert("Password must be at least 4 characters.", "Error", "error");
+                        return;
+                    }
+                    try {
+                        const { ok, status, data } = await window.NimoApi.request(
+                            `/api/admin/accounts/${encodeURIComponent(role)}/${encodeURIComponent(id)}/reset-password`,
+                            {
+                                method: 'POST',
+                                body: { newPassword: newPass }
+                            }
+                        );
+                        if (status === 401 || status === 403) {
+                            handleUnauthorized();
+                            return;
+                        }
+                        if (!ok) {
+                            customAlert(data?.message || "Could not reset password.", "Error", "error");
+                            return;
+                        }
+                        await loadOverview();
+                        customAlert("Password updated and securely hashed!", "Updated", "success");
+                    } catch {
+                        customAlert("Connection error. Please try again.", "Network Error", "error");
                     }
                 },
                 "Reset Password",
@@ -190,15 +302,31 @@
             );
         }
 
-        function deleteStudentModal(key) {
+        function deleteAccountModal(role, id) {
+            const label = role === 'student' ? 'student account' : "personnel's account, profile, and queue";
             customConfirm(
-                "Are you sure you want to permanently delete this student account?",
-                () => {
-                    localStorage.removeItem(key);
-                    renderStudents();
-                    customAlert("Student account deleted.", "Deleted", "trash");
+                `Are you sure you want to permanently delete this ${label}?`,
+                async () => {
+                    try {
+                        const { ok, status, data } = await window.NimoApi.request(
+                            `/api/admin/accounts/${encodeURIComponent(role)}/${encodeURIComponent(id)}`,
+                            { method: 'DELETE' }
+                        );
+                        if (status === 401 || status === 403) {
+                            handleUnauthorized();
+                            return;
+                        }
+                        if (!ok) {
+                            customAlert(data?.message || "Could not delete account.", "Error", "error");
+                            return;
+                        }
+                        await loadOverview();
+                        customAlert(role === 'student' ? "Student account deleted." : "Personnel account removed.", "Deleted", "trash");
+                    } catch {
+                        customAlert("Connection error. Please try again.", "Network Error", "error");
+                    }
                 },
-                "Delete Student Account",
+                role === 'student' ? "Delete Student Account" : "Delete Personnel",
                 "Yes, Delete",
                 "Cancel"
             );
@@ -206,16 +334,23 @@
 
         function clearAllStudents() {
             customConfirm(
-                "Are you sure you want to delete ALL registered student accounts?",
-                () => {
-                    const keys = [];
-                    for (let i = 0; i < localStorage.length; i++) {
-                        const k = localStorage.key(i);
-                        if (k && k.startsWith('nimo_student_')) keys.push(k);
+                "Are you sure you want to delete ALL registered student accounts and active queues?",
+                async () => {
+                    try {
+                        const { ok, status, data } = await window.NimoApi.request('/api/admin/students/clear', { method: 'POST' });
+                        if (status === 401 || status === 403) {
+                            handleUnauthorized();
+                            return;
+                        }
+                        if (!ok) {
+                            customAlert(data?.message || "Could not clear students.", "Error", "error");
+                            return;
+                        }
+                        await loadOverview();
+                        customAlert("All student accounts have been cleared.", "Cleared", "success");
+                    } catch {
+                        customAlert("Connection error. Please try again.", "Network Error", "error");
                     }
-                    keys.forEach(k => localStorage.removeItem(k));
-                    renderStudents();
-                    customAlert("All student accounts have been cleared.", "Cleared", "success");
                 },
                 "Clear All Students",
                 "Yes, Delete All",
@@ -225,7 +360,7 @@
 
         function renderWhitelist() {
             const container = document.getElementById('whitelist-container');
-            const whitelist = safeParseStorage('nimo_deped_whitelist', []);
+            const whitelist = overviewData.whitelist;
             container.innerHTML = '';
 
             if (whitelist.length === 0) {
@@ -233,7 +368,7 @@
                 return;
             }
 
-            whitelist.forEach((item, idx) => {
+            whitelist.forEach(item => {
                 const card = document.createElement('div');
                 card.className = 'admin-row';
                 card.innerHTML = `
@@ -242,13 +377,14 @@
                         <span style="color: #cbd5e1; margin: 0 0.35rem;">·</span>
                         <span>${escapeHtml(item.name)}</span>
                     </div>
-                    <button type="button" onclick="removeWhitelistId(${idx})" class="logout-btn">Remove</button>
+                    <button type="button" class="logout-btn js-revoke-btn">Remove</button>
                 `;
+                card.querySelector('.js-revoke-btn').onclick = () => removeWhitelistId(String(item.id));
                 container.appendChild(card);
             });
         }
 
-        function addWhitelistId(event) {
+        async function addWhitelistId(event) {
             event.preventDefault();
             const id = document.getElementById('new-deped-id').value.trim();
             const name = document.getElementById('new-deped-name').value.trim();
@@ -258,29 +394,49 @@
                 return;
             }
 
-            const whitelist = safeParseStorage('nimo_deped_whitelist', []);
-            if (whitelist.some(item => item.id === id)) {
-                customAlert("This DepEd ID is already on the authorized list.", "Already Exists", "warning");
-                return;
+            try {
+                const { ok, status, data } = await window.NimoApi.request('/api/admin/whitelist', {
+                    method: 'POST',
+                    body: { id, name }
+                });
+                if (status === 401 || status === 403) {
+                    handleUnauthorized();
+                    return;
+                }
+                if (!ok) {
+                    customAlert(data?.message || "Could not authorize ID.", "Notice", "warning");
+                    return;
+                }
+                document.getElementById('new-deped-id').value = '';
+                document.getElementById('new-deped-name').value = '';
+                await loadOverview();
+                customAlert("DepEd ID authorized successfully!", "Success", "success");
+            } catch {
+                customAlert("Connection error. Please try again.", "Network Error", "error");
             }
-
-            whitelist.push({ id, name, assigned: false });
-            localStorage.setItem('nimo_deped_whitelist', JSON.stringify(whitelist));
-            document.getElementById('new-deped-id').value = '';
-            document.getElementById('new-deped-name').value = '';
-            customAlert("DepEd ID authorized successfully!", "Success", "success");
-            renderWhitelist();
         }
 
-        function removeWhitelistId(index) {
+        function removeWhitelistId(id) {
             customConfirm(
                 "Revoke authorization for this DepEd ID?",
-                () => {
-                    const whitelist = safeParseStorage('nimo_deped_whitelist', []);
-                    whitelist.splice(index, 1);
-                    localStorage.setItem('nimo_deped_whitelist', JSON.stringify(whitelist));
-                    renderWhitelist();
-                    customAlert("DepEd ID revoked.", "Removed", "trash");
+                async () => {
+                    try {
+                        const { ok, status, data } = await window.NimoApi.request(`/api/admin/whitelist/${encodeURIComponent(id)}`, {
+                            method: 'DELETE'
+                        });
+                        if (status === 401 || status === 403) {
+                            handleUnauthorized();
+                            return;
+                        }
+                        if (!ok) {
+                            customAlert(data?.message || "Could not revoke DepEd ID.", "Error", "error");
+                            return;
+                        }
+                        await loadOverview();
+                        customAlert("DepEd ID revoked.", "Removed", "trash");
+                    } catch {
+                        customAlert("Connection error. Please try again.", "Network Error", "error");
+                    }
                 },
                 "Revoke DepEd ID"
             );
@@ -289,7 +445,7 @@
         function renderPersonnel() {
             const container = document.getElementById('personnel-list-container');
             const countLabel = document.getElementById('personnel-account-count');
-            const directory = safeParseStorage('nimo_personnel_directory', []);
+            const directory = overviewData.personnel;
             countLabel.textContent = `Active Personnel: ${directory.length}`;
             container.innerHTML = '';
 
@@ -299,59 +455,153 @@
             }
 
             directory.forEach(p => {
-                const passData = safeParseStorage(`nimo_personnel_${p.id}`, { password: "None" });
                 const card = document.createElement('div');
                 card.className = 'admin-row';
                 card.innerHTML = `
                     <div class="tabular-nums">
                         <strong style="color: var(--nemo-navy);">${escapeHtml(p.name)}</strong>
                         <span style="color: var(--dory-blue); margin-left: 0.3rem;">${escapeHtml(p.role)}</span><br>
-                        <span style="color: var(--text-muted); font-size: 0.76rem;">ID: ${escapeHtml(p.id)} · Office: ${escapeHtml(p.office)} · Pass: <strong style="color: var(--text-dark);">${escapeHtml(passData.password)}</strong></span>
+                        <span style="color: var(--text-muted); font-size: 0.76rem;">ID: ${escapeHtml(p.id)} · Office: ${escapeHtml(p.office)}</span>
+                        <span class="protected-pill" style="margin-left: 0.45rem;">${nimoIcon('lock', 'icon-sm')} ${escapeHtml(p.passwordStatus)}</span>
                     </div>
                     <div class="admin-row-actions">
                         <button type="button" class="ghost-btn js-change-pass-btn">Change Pass</button>
                         <button type="button" class="logout-btn js-delete-pers-btn">Delete</button>
                     </div>
                 `;
-                card.querySelector('.js-change-pass-btn').onclick = () => changePasswordModal(`nimo_personnel_${p.id}`);
-                card.querySelector('.js-delete-pers-btn').onclick = () => deletePersonnelAccountModal(String(p.id));
+                card.querySelector('.js-change-pass-btn').onclick = () => changePasswordModal('personnel', String(p.id));
+                card.querySelector('.js-delete-pers-btn').onclick = () => deleteAccountModal('personnel', String(p.id));
                 container.appendChild(card);
             });
-        }
-
-        function deletePersonnelAccountModal(id) {
-            customConfirm(
-                "Delete this personnel's account, profile, and queue?",
-                () => {
-                    localStorage.removeItem(`nimo_personnel_${id}`);
-                    const directory = safeParseStorage('nimo_personnel_directory', []);
-                    const updated = directory.filter(p => p.id !== id);
-                    localStorage.setItem('nimo_personnel_directory', JSON.stringify(updated));
-                    renderPersonnel();
-                    customAlert("Personnel account removed.", "Deleted", "trash");
-                },
-                "Delete Personnel"
-            );
         }
 
         function resetQueuesOnly() {
             customConfirm(
                 "Clear all active queues and pending requests across all personnel?",
-                () => {
-                    const directory = safeParseStorage('nimo_personnel_directory', []);
-                    directory.forEach(p => { p.activeQueue = []; p.servingTicket = null; });
-                    localStorage.setItem('nimo_personnel_directory', JSON.stringify(directory));
-                    localStorage.setItem('nimo_requests', JSON.stringify([]));
-                    customAlert("All active queues have been cleared.", "Queues Reset", "success");
-                    renderPersonnel();
+                async () => {
+                    try {
+                        const { ok, status, data } = await window.NimoApi.request('/api/admin/queues/reset', { method: 'POST' });
+                        if (status === 401 || status === 403) {
+                            handleUnauthorized();
+                            return;
+                        }
+                        if (!ok) {
+                            customAlert(data?.message || "Could not reset queues.", "Error", "error");
+                            return;
+                        }
+                        await loadOverview();
+                        customAlert("All active queues have been cleared.", "Queues Reset", "success");
+                    } catch {
+                        customAlert("Connection error. Please try again.", "Network Error", "error");
+                    }
                 },
                 "Reset Queues"
             );
         }
 
-        if (isAdminAuthenticated) {
-            switchAdminTab('students');
+        async function loadSystemLogs() {
+            if (!isAdminAuthenticated) return;
+            const category = document.getElementById('logs-category-filter').value || 'all';
+            try {
+                const { ok, status, data } = await window.NimoApi.request(`/api/admin/logs?category=${encodeURIComponent(category)}`);
+                if (status === 401 || status === 403) {
+                    handleUnauthorized();
+                    return;
+                }
+                if (!ok || !data) return;
+
+                const stats = data.stats || {};
+                document.getElementById('log-stat-uptime').textContent = `${stats.uptimePct ?? 100}%`;
+                document.getElementById('log-stat-starts').textContent = String(stats.totalStarts ?? 1);
+                document.getElementById('log-stat-errors').textContent = String(stats.failedRequests ?? 0);
+                document.getElementById('log-stat-anomalies').textContent = String(stats.queueAnomalies ?? 0);
+
+                const tbody = document.getElementById('logs-table-body');
+                tbody.innerHTML = '';
+                const entries = Array.isArray(data.entries) ? data.entries : [];
+
+                if (entries.length === 0) {
+                    tbody.innerHTML = `<tr><td colspan="4" style="text-align:center; padding: 1.5rem; color: var(--text-muted);">No log entries for this category yet.</td></tr>`;
+                    return;
+                }
+
+                entries.forEach(entry => {
+                    const tr = document.createElement('tr');
+                    const ts = entry.timestamp ? new Date(entry.timestamp).toLocaleString() : '--';
+                    const cat = ['uptime', 'error', 'queue', 'security', 'recovery'].includes(entry.category) ? entry.category : 'uptime';
+                    tr.innerHTML = `
+                        <td class="tabular-nums" style="white-space: nowrap;">${escapeHtml(ts)}</td>
+                        <td><span class="log-cat-badge log-cat-${escapeHtml(cat)}">${escapeHtml(cat)}</span></td>
+                        <td style="white-space: nowrap;">${escapeHtml(entry.actorRole || 'system')}</td>
+                        <td>${escapeHtml(entry.message)}</td>
+                    `;
+                    tbody.appendChild(tr);
+                });
+            } catch {
+                // Keep previous log view on network failure
+            }
         }
+
+        async function exportLogsCsv() {
+            try {
+                const { ok, status, res } = await window.NimoApi.request('/api/admin/logs.csv');
+                if (status === 401 || status === 403) {
+                    handleUnauthorized();
+                    return;
+                }
+                if (!ok) {
+                    customAlert("Could not export system logs.", "Export Failed", "error");
+                    return;
+                }
+                const blob = await res.blob();
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = 'hanapin-nimo-system-logs.csv';
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+                setTimeout(() => URL.revokeObjectURL(url), 1000);
+            } catch {
+                customAlert("Connection error while exporting CSV.", "Export Failed", "error");
+            }
+        }
+
+        function clearSystemLogs() {
+            customConfirm(
+                "Clear recorded system log entries? Summary uptime counters will stay preserved.",
+                async () => {
+                    try {
+                        const { ok, status } = await window.NimoApi.request('/api/admin/logs/clear', { method: 'POST' });
+                        if (status === 401 || status === 403) {
+                            handleUnauthorized();
+                            return;
+                        }
+                        if (!ok) {
+                            customAlert("Could not clear logs.", "Error", "error");
+                            return;
+                        }
+                        await loadSystemLogs();
+                        customAlert("System log entries cleared.", "Cleared", "success");
+                    } catch {
+                        customAlert("Connection error. Please try again.", "Network Error", "error");
+                    }
+                },
+                "Clear System Logs",
+                "Yes, Clear",
+                "Cancel"
+            );
+        }
+
+        (async function bootstrapAdmin() {
+            const session = await window.NimoApi.getSession();
+            if (!session.authenticated || session.role !== 'admin') {
+                handleUnauthorized();
+                return;
+            }
+            isAdminAuthenticated = true;
+            switchAdminTab('students');
+        })();
     </script>
 </body>
 </html>

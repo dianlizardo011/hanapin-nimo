@@ -4,12 +4,18 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Hanapin Nimo - Personnel Dashboard (DNIHS)</title>
-    <link rel="stylesheet" href="style.css?v=5">
-    <script src="seed-data.js?v=5"></script>
-    <script src="ui-dialogs.js?v=5"></script>
-    <script src="cloud-sync.js?v=5"></script>
+    <link rel="stylesheet" href="style.css?v=7">
+    <script src="ui-dialogs.js?v=6"></script>
+    <script src="cloud-sync.js?v=6"></script>
 </head>
 <body>
+    <div class="ocean-ambient" aria-hidden="true">
+        <div class="bubble"></div>
+        <div class="bubble"></div>
+        <div class="bubble"></div>
+        <div class="bubble"></div>
+        <div class="bubble"></div>
+    </div>
     <header class="app-navbar">
         <div class="brand-container">
             <div class="dual-logo-box">
@@ -211,17 +217,10 @@
 
     <script>
         let activeUser = null;
-        try {
-            activeUser = JSON.parse(sessionStorage.getItem('nimo_active_user'));
-        } catch (e) {
-            activeUser = null;
-        }
-        const isAuthorizedPersonnel = !!(activeUser && activeUser.role === 'personnel');
-        if (!isAuthorizedPersonnel) {
-            window.location.href = 'index.html';
-        }
-
+        let isAuthorizedPersonnel = false;
+        let pollTimer = null;
         let myProfile = null;
+        let myRequests = [];
         let selectedRequestIdForAccept = null;
         let processedPhotoBase64 = "";
         let isEditingProfile = false;
@@ -232,9 +231,22 @@
             img.src = "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='50' cy='50' r='48' fill='%231e3a8a' stroke='%23f59e0b' stroke-width='4'/><text x='50' y='58' font-size='22' font-weight='bold' text-anchor='middle' fill='%23ffffff'>DNIHS</text></svg>";
         }
 
-        function logout() {
-            sessionStorage.removeItem('nimo_active_user');
+        function handleUnauthorized() {
+            isAuthorizedPersonnel = false;
+            if (pollTimer) {
+                clearInterval(pollTimer);
+                pollTimer = null;
+            }
             window.location.href = 'index.html';
+        }
+
+        async function logout() {
+            try {
+                await window.NimoApi.request('/api/auth/logout', { method: 'POST' });
+            } catch {
+                // Proceed to portal login
+            }
+            handleUnauthorized();
         }
 
         // AUTO-SQUARE CROP & SIZE LIMIT (1.5MB)
@@ -278,13 +290,30 @@
             reader.readAsDataURL(file);
         }
 
-        function loadMyProfile() {
+        async function refreshState() {
             if (!isAuthorizedPersonnel) return;
-            const directory = JSON.parse(localStorage.getItem('nimo_personnel_directory')) || [];
-            myProfile = directory.find(p => p.id === activeUser.id);
+            try {
+                const { ok, status, data } = await window.NimoApi.getState();
+                if (status === 401 || status === 403) {
+                    handleUnauthorized();
+                    return;
+                }
+                if (!ok || !data) return;
+
+                myProfile = data.profile || null;
+                myRequests = Array.isArray(data.requests) ? data.requests : [];
+                initialSyncFinished = true;
+                applyProfileView();
+            } catch {
+                // Keep existing state while offline
+            }
+        }
+
+        function applyProfileView() {
+            if (!isAuthorizedPersonnel) return;
 
             if (!myProfile || !myProfile.name) {
-                if (initialSyncFinished) {
+                if (initialSyncFinished && !isEditingProfile) {
                     openFirstTimeSetupModal();
                 }
                 return;
@@ -295,8 +324,15 @@
             }
             document.getElementById('personnel-title-tag').textContent = `ID: ${activeUser.id} · ${myProfile.name}`;
             document.getElementById('welcome-name').textContent = `Welcome, ${myProfile.name}`;
-            document.getElementById('status-select').value = myProfile.status || 'Available';
-            document.getElementById('location-input').value = myProfile.currentLocation || '';
+
+            const statusSelect = document.getElementById('status-select');
+            const locationInput = document.getElementById('location-input');
+            if (document.activeElement !== statusSelect) {
+                statusSelect.value = myProfile.status || 'Available';
+            }
+            if (document.activeElement !== locationInput) {
+                locationInput.value = myProfile.currentLocation || '';
+            }
 
             if (myProfile.photo) {
                 const defaultAvatar = "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='50' cy='50' r='50' fill='%23e0f2fe'/><text x='50' y='62' font-size='32' font-family='sans-serif' font-weight='bold' text-anchor='middle' fill='%230284c7'>?</text></svg>";
@@ -307,26 +343,8 @@
             badge.textContent = myProfile.status;
             badge.className = `status-badge ${myProfile.status === 'Available' ? 'status-available' : myProfile.status === 'Busy' ? 'status-busy' : 'status-out'}`;
 
-            cleanExpiredRequests();
             renderIncomingRequests();
             renderQueue();
-        }
-
-        function cleanExpiredRequests() {
-            const requests = JSON.parse(localStorage.getItem('nimo_requests')) || [];
-            const now = Date.now();
-            let changed = false;
-
-            requests.forEach(r => {
-                if (r.status === 'pending' && r.timestamp && (now - r.timestamp > 300000)) {
-                    r.status = 'expired';
-                    changed = true;
-                }
-            });
-
-            if (changed) {
-                localStorage.setItem('nimo_requests', JSON.stringify(requests));
-            }
         }
 
         function openFirstTimeSetupModal() {
@@ -366,7 +384,7 @@
             const name = document.getElementById('prof-name').value.trim();
             const role = document.getElementById('prof-role').value.trim();
             const office = document.getElementById('prof-office').value.trim();
-            const location = document.getElementById('prof-location').value.trim();
+            const currentLocation = document.getElementById('prof-location').value.trim();
             const rawServices = document.getElementById('prof-services').value.trim();
 
             const servicesArray = rawServices.split(',').map(s => s.trim()).filter(s => s.length > 0);
@@ -375,73 +393,81 @@
                 return;
             }
 
-            const directory = JSON.parse(localStorage.getItem('nimo_personnel_directory')) || [];
-            const index = directory.findIndex(p => p.id === activeUser.id);
+            try {
+                const { ok, status, data } = await window.NimoApi.request('/api/personnel/profile', {
+                    method: 'PUT',
+                    body: {
+                        name,
+                        role,
+                        office,
+                        currentLocation,
+                        services: servicesArray,
+                        photo: processedPhotoBase64 || ''
+                    }
+                });
+                if (status === 401) {
+                    handleUnauthorized();
+                    return;
+                }
+                if (!ok) {
+                    customAlert(data?.message || "Could not save profile.", "Error", "error");
+                    return;
+                }
 
-            const updatedData = {
-                id: activeUser.id,
-                name: name,
-                role: role,
-                office: office,
-                currentLocation: location,
-                status: myProfile ? (myProfile.status || 'Available') : 'Available',
-                photo: processedPhotoBase64 || (myProfile ? myProfile.photo : ""),
-                services: servicesArray,
-                activeQueue: myProfile && myProfile.activeQueue ? myProfile.activeQueue : [],
-                servingTicket: myProfile && myProfile.servingTicket ? myProfile.servingTicket : null
-            };
-
-            if (index !== -1) {
-                directory[index] = updatedData;
-            } else {
-                directory.push(updatedData);
+                isEditingProfile = false;
+                document.getElementById('profile-setup-modal').classList.add('hidden');
+                await refreshState();
+                customAlert("Profile and photo saved successfully!", "Saved", "success");
+            } catch {
+                customAlert("Connection error. Please try again.", "Network Error", "error");
             }
-
-            localStorage.setItem('nimo_personnel_directory', JSON.stringify(directory));
-            if (window.CloudSync) await window.CloudSync.pushNow();
-
-            isEditingProfile = false;
-            document.getElementById('profile-setup-modal').classList.add('hidden');
-            customAlert("Profile and photo saved successfully!", "Saved", "success");
-            loadMyProfile();
         }
 
         async function saveStatusUpdate(event) {
             event.preventDefault();
             const status = document.getElementById('status-select').value;
-            const location = document.getElementById('location-input').value.trim();
+            const currentLocation = document.getElementById('location-input').value.trim();
 
-            if (!location) {
+            if (!currentLocation) {
                 customAlert("Please enter your current desk or floor location.", "Location Required", "warning");
                 return;
             }
 
-            const directory = JSON.parse(localStorage.getItem('nimo_personnel_directory')) || [];
-            const index = directory.findIndex(p => p.id === activeUser.id);
-            if (index !== -1) {
-                directory[index].status = status;
-                directory[index].currentLocation = location;
-                localStorage.setItem('nimo_personnel_directory', JSON.stringify(directory));
-                if (window.CloudSync) await window.CloudSync.pushNow();
+            try {
+                const { ok, status: httpStatus, data } = await window.NimoApi.request('/api/personnel/status', {
+                    method: 'PUT',
+                    body: { status, currentLocation }
+                });
+                if (httpStatus === 401) {
+                    handleUnauthorized();
+                    return;
+                }
+                if (!ok) {
+                    customAlert(data?.message || "Could not update status.", "Error", "error");
+                    return;
+                }
+                document.getElementById('location-input').blur();
+                document.getElementById('status-select').blur();
+                await refreshState();
                 customAlert("Status and location updated!", "Updated", "success");
-                loadMyProfile();
+            } catch {
+                customAlert("Connection error. Please try again.", "Network Error", "error");
             }
         }
 
         function renderIncomingRequests() {
-            const requests = JSON.parse(localStorage.getItem('nimo_requests')) || [];
-            const myRequests = requests.filter(r => r.personnelId === activeUser.id && r.status === 'pending');
+            const pendingRequests = myRequests.filter(r => r && r.status === 'pending');
             const container = document.getElementById('requests-list-container');
             const badge = document.getElementById('pending-count-badge');
-            badge.textContent = `${myRequests.length} Pending`;
+            badge.textContent = `${pendingRequests.length} Pending`;
             container.innerHTML = '';
 
-            if (myRequests.length === 0) {
+            if (pendingRequests.length === 0) {
                 container.innerHTML = `<div style="text-align: center; padding: 2rem 1rem; color: var(--text-muted); font-size: 0.82rem;">No pending consultation requests.</div>`;
                 return;
             }
 
-            myRequests.forEach(req => {
+            pendingRequests.forEach(req => {
                 const item = document.createElement('div');
                 item.className = 'request-row';
 
@@ -489,63 +515,54 @@
             if (!selectedRequestIdForAccept || !myProfile) return;
 
             const choice = document.getElementById('meeting-place-choice').value;
-            let finalLocation = myProfile.office;
+            const customLocation = document.getElementById('custom-meeting-input').value.trim();
 
-            if (choice === 'current') {
-                finalLocation = myProfile.currentLocation || myProfile.office;
-            } else if (choice === 'custom') {
-                const customText = document.getElementById('custom-meeting-input').value.trim();
-                finalLocation = customText || myProfile.office;
+            try {
+                const { ok, status, data } = await window.NimoApi.request(
+                    `/api/personnel/requests/${encodeURIComponent(selectedRequestIdForAccept)}/accept`,
+                    {
+                        method: 'POST',
+                        body: { choice, customLocation }
+                    }
+                );
+                if (status === 401) {
+                    handleUnauthorized();
+                    return;
+                }
+                if (!ok) {
+                    customAlert(data?.message || "Could not accept request.", "Error", "warning");
+                    closeAcceptModal();
+                    await refreshState();
+                    return;
+                }
+                closeAcceptModal();
+                await refreshState();
+            } catch {
+                customAlert("Connection error. Please try again.", "Network Error", "error");
             }
-
-            const requests = JSON.parse(localStorage.getItem('nimo_requests')) || [];
-            const req = requests.find(r => r.requestId === selectedRequestIdForAccept);
-            if (!req) return;
-
-            req.status = 'accepted';
-            req.meetingLocation = finalLocation;
-            localStorage.setItem('nimo_requests', JSON.stringify(requests));
-
-            const directory = JSON.parse(localStorage.getItem('nimo_personnel_directory')) || [];
-            const pIndex = directory.findIndex(p => p.id === activeUser.id);
-            if (pIndex !== -1) {
-                if (!Array.isArray(directory[pIndex].activeQueue)) directory[pIndex].activeQueue = [];
-
-                const nextTicketNum = directory[pIndex].activeQueue.length > 0
-                    ? Math.max(...directory[pIndex].activeQueue.map(q => q.ticketNumber)) + 1
-                    : 1;
-
-                directory[pIndex].activeQueue.push({
-                    ticketNumber: nextTicketNum,
-                    studentId: req.studentId,
-                    service: req.service,
-                    meetingLocation: finalLocation
-                });
-
-                localStorage.setItem('nimo_personnel_directory', JSON.stringify(directory));
-            }
-
-            if (window.CloudSync) await window.CloudSync.pushNow();
-
-            closeAcceptModal();
-            loadMyProfile();
         }
 
         async function declineRequest(requestId) {
-            const requests = JSON.parse(localStorage.getItem('nimo_requests')) || [];
-            const req = requests.find(r => r.requestId === requestId);
-            if (req) {
-                req.status = 'declined';
-                localStorage.setItem('nimo_requests', JSON.stringify(requests));
-                if (window.CloudSync) await window.CloudSync.pushNow();
+            try {
+                const { ok, status, data } = await window.NimoApi.request(
+                    `/api/personnel/requests/${encodeURIComponent(requestId)}/decline`,
+                    { method: 'POST' }
+                );
+                if (status === 401) {
+                    handleUnauthorized();
+                    return;
+                }
+                if (!ok) {
+                    customAlert(data?.message || "Could not decline request.", "Error", "warning");
+                }
+                await refreshState();
+            } catch {
+                customAlert("Connection error. Please try again.", "Network Error", "error");
             }
-            loadMyProfile();
         }
 
         function renderQueue() {
             if (!isAuthorizedPersonnel) return;
-            const directory = JSON.parse(localStorage.getItem('nimo_personnel_directory')) || [];
-            myProfile = directory.find(p => p.id === activeUser.id);
             if (!myProfile) {
                 document.getElementById('queue-length-badge').textContent = '0 in Line';
                 document.getElementById('now-serving-display').textContent = 'None';
@@ -583,89 +600,58 @@
             });
         }
 
-        // AUTO-COMPLETE CURRENT TICKET & CALL NEXT STUDENT
+        // AUTO-COMPLETE CURRENT TICKET & CALL NEXT STUDENT (Server-Authoritative)
         async function callNextStudent() {
-            const directory = JSON.parse(localStorage.getItem('nimo_personnel_directory')) || [];
-            const pIndex = directory.findIndex(p => p.id === activeUser.id);
-            if (pIndex === -1) return;
-            const queue = Array.isArray(directory[pIndex].activeQueue) ? directory[pIndex].activeQueue : [];
-
-            if (queue.length === 0) {
-                directory[pIndex].servingTicket = null;
-                localStorage.setItem('nimo_personnel_directory', JSON.stringify(directory));
-                if (window.CloudSync) await window.CloudSync.pushNow();
-                customAlert("Queue is currently empty.", "Empty Queue", "info");
-                return;
-            }
-
-            const currentServing = directory[pIndex].servingTicket;
-            if (!currentServing) {
-                // No active ticket yet: call the first waiting student
-                directory[pIndex].servingTicket = queue[0].ticketNumber;
-            } else {
-                const currentIndex = queue.findIndex(t => t.ticketNumber === currentServing);
-                if (currentIndex === -1) {
-                    // Previously served student already left/logged out: call front of queue
-                    directory[pIndex].servingTicket = queue[0].ticketNumber;
-                } else if (queue.length > 1) {
-                    // Determine next ticket in order, then auto-complete & remove the previous ticket
-                    const nextTicket = queue[currentIndex + 1 < queue.length ? currentIndex + 1 : 0];
-                    directory[pIndex].activeQueue = queue.filter(t => t.ticketNumber !== currentServing);
-                    directory[pIndex].servingTicket = nextTicket.ticketNumber;
-                } else {
-                    customAlert("This is the last student in line. Click Mark Complete when finished.", "End of Queue", "info");
+            try {
+                const { ok, status, data } = await window.NimoApi.request('/api/personnel/queue/call-next', { method: 'POST' });
+                if (status === 401) {
+                    handleUnauthorized();
                     return;
                 }
+                if (!ok) {
+                    customAlert(data?.message || "Could not advance queue.", "Error", "error");
+                    return;
+                }
+                if (data.status === 'empty') {
+                    customAlert(data.message || "Queue is currently empty.", "Empty Queue", "info");
+                } else if (data.status === 'last') {
+                    customAlert(data.message || "This is the last student in line. Click Mark Complete when finished.", "End of Queue", "info");
+                }
+                await refreshState();
+            } catch {
+                customAlert("Connection error. Please try again.", "Network Error", "error");
             }
-
-            localStorage.setItem('nimo_personnel_directory', JSON.stringify(directory));
-            if (window.CloudSync) await window.CloudSync.pushNow();
-            loadMyProfile();
         }
 
         async function finishCurrentStudent() {
-            const directory = JSON.parse(localStorage.getItem('nimo_personnel_directory')) || [];
-            const pIndex = directory.findIndex(p => p.id === activeUser.id);
-            if (pIndex === -1) return;
-            const currentTicket = directory[pIndex].servingTicket;
+            try {
+                const { ok, status, data } = await window.NimoApi.request('/api/personnel/queue/complete', { method: 'POST' });
+                if (status === 401) {
+                    handleUnauthorized();
+                    return;
+                }
+                if (!ok) {
+                    customAlert(data?.message || "No ticket is currently being served.", "None Serving", "warning");
+                    return;
+                }
+                await refreshState();
+                customAlert("Student consultation marked as complete!", "Completed", "success");
+            } catch {
+                customAlert("Connection error. Please try again.", "Network Error", "error");
+            }
+        }
 
-            if (!currentTicket) {
-                customAlert("No ticket is currently being served.", "None Serving", "warning");
+        (async function bootstrapPersonnel() {
+            const session = await window.NimoApi.getSession();
+            if (!session.authenticated || session.role !== 'personnel') {
+                handleUnauthorized();
                 return;
             }
-
-            const existingQueue = Array.isArray(directory[pIndex].activeQueue) ? directory[pIndex].activeQueue : [];
-            directory[pIndex].activeQueue = existingQueue.filter(t => t.ticketNumber !== currentTicket);
-            directory[pIndex].servingTicket = null;
-            localStorage.setItem('nimo_personnel_directory', JSON.stringify(directory));
-            if (window.CloudSync) await window.CloudSync.pushNow();
-            loadMyProfile();
-            customAlert("Student consultation marked as complete!", "Completed", "success");
-        }
-
-        if (isAuthorizedPersonnel) {
-            const localDir = JSON.parse(localStorage.getItem('nimo_personnel_directory')) || [];
-            if (localDir.some(p => p.id === activeUser.id && p.name)) {
-                initialSyncFinished = true;
-                loadMyProfile();
-            } else if (window.CloudSync && window.CloudSync.ready) {
-                window.CloudSync.ready.finally(() => {
-                    initialSyncFinished = true;
-                    loadMyProfile();
-                });
-            } else {
-                initialSyncFinished = true;
-                loadMyProfile();
-            }
-
-            setInterval(() => {
-                if (myProfile && myProfile.name) {
-                    cleanExpiredRequests();
-                    renderIncomingRequests();
-                    renderQueue();
-                }
-            }, 1500);
-        }
+            activeUser = session;
+            isAuthorizedPersonnel = true;
+            await refreshState();
+            pollTimer = setInterval(refreshState, 2000);
+        })();
     </script>
 </body>
 </html>
