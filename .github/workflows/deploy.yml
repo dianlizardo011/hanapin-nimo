@@ -16,9 +16,9 @@ jobs:
       - name: Sync files to InfinityFree
         uses: SamKirkland/FTP-Deploy-Action@v4.4.0
         with:
-          server: ${{ secrets.ftpupload.net }}
-          username: ${{ secrets.if0_43210303 }}
-          password: ${{ secrets.Di8266140054an }}
+          server: ${{ secrets.FTP_SERVER }}
+          username: ${{ secrets.FTP_USERNAME }}
+          password: ${{ secrets.FTP_PASSWORD }}
           protocol: ftps
           port: 21
           local-dir: ./
