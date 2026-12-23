@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Hanapin Nimo - Dayap National Integrated High School</title>
-    <link rel="stylesheet" href="style.css?v=7">
+    <link rel="stylesheet" href="style.css?v=8">
     <!-- Core API & Dialog Engines -->
     <script src="ui-dialogs.js?v=6"></script>
     <script src="cloud-sync.js?v=8"></script>
@@ -252,10 +252,23 @@
             const actionBtn = document.getElementById('action-btn');
             const passwordHint = document.getElementById('password-hint');
 
+            const origBtnText = actionBtn.textContent;
+            let isRedirecting = false;
+            const setBusy = (label) => {
+                actionBtn.disabled = true;
+                actionBtn.textContent = label;
+            };
+            const clearBusy = () => {
+                if (!isRedirecting) {
+                    actionBtn.disabled = false;
+                    actionBtn.textContent = origBtnText;
+                }
+            };
+
             // 1. ADMIN PIN ACCESS OR ONE-TIME FIRST-RUN SETUP
             if (currentRole === 'admin') {
                 const enteredPin = idInput.value.trim();
-                actionBtn.disabled = true;
+                setBusy(adminNeedsSetup ? 'Saving PIN...' : 'Verifying PIN...');
 
                 try {
                     if (adminNeedsSetup) {
@@ -265,8 +278,9 @@
                             body: { pin: enteredPin, confirmPin }
                         });
                         if (ok && data && data.status === 'success') {
-                            showStatus("Admin PIN saved securely. Entering Administrator Suite...", "success");
-                            setTimeout(() => { window.location.href = 'accounts.html'; }, 450);
+                            isRedirecting = true;
+                            showStatus("Admin PIN saved securely. Opening Administrator Suite...", "success");
+                            window.location.href = 'accounts.html';
                         } else {
                             showStatus(data?.message || "Could not set up Admin PIN.", "error");
                         }
@@ -276,8 +290,9 @@
                             body: { pin: enteredPin }
                         });
                         if (ok && data && data.status === 'success') {
-                            showStatus("PIN verified. Entering Administrator Suite...", "success");
-                            setTimeout(() => { window.location.href = 'accounts.html'; }, 450);
+                            isRedirecting = true;
+                            showStatus("PIN verified. Opening Administrator Suite...", "success");
+                            window.location.href = 'accounts.html';
                         } else {
                             showStatus(data?.message || "Incorrect Administrator PIN.", "error");
                             idInput.value = '';
@@ -287,7 +302,7 @@
                     const detail = err && err.message ? ` (${err.message})` : '';
                     showStatus(`Unable to reach server${detail}. Please refresh and try again.`, "error");
                 } finally {
-                    actionBtn.disabled = false;
+                    clearBusy();
                 }
                 return false;
             }
@@ -295,7 +310,7 @@
             // 2. STEP 1: SERVER ID VALIDATION
             if (stepPasswordContainer.classList.contains('hidden')) {
                 const idVal = idInput.value.trim();
-                actionBtn.disabled = true;
+                setBusy('Checking ID...');
 
                 try {
                     const { ok, data } = await window.NimoApi.request('/api/auth/check', {
@@ -328,18 +343,22 @@
                         if (currentRole === 'student') {
                             consentText.innerHTML = '<strong>Data Privacy Notice (RA 10173):</strong> I consent to storing my LRN and encrypted password solely for Hanapin Nimo virtual queuing. All study data will be deleted after the study.';
                         } else {
-                            consentText.innerHTML = '<strong>Data Privacy Notice (RA 10173):</strong> I agree to display my name, office, role, services, optional photo, and reported availability/location during the study.';
+                            consentText.innerHTML = '<strong>Data Privacy Notice (RA 10173):</strong> I agree to display my name, office, position, services, optional photo, and reported availability/location during the study.';
                         }
                         consentContainer.classList.remove('hidden');
                         actionBtn.textContent = "Register & Continue";
                         showStatus("New account detected. Create a password and accept the privacy notice.", "info");
                     }
+                    actionBtn.disabled = false;
                     passwordInput.focus();
+                    return false;
                 } catch (err) {
                     const detail = err && err.message ? ` (${err.message})` : '';
                     showStatus(`Unable to reach server${detail}. Please refresh and check your connection.`, "error");
                 } finally {
-                    actionBtn.disabled = false;
+                    if (stepPasswordContainer.classList.contains('hidden')) {
+                        clearBusy();
+                    }
                 }
                 return false;
             }
@@ -357,7 +376,7 @@
                 return false;
             }
 
-            actionBtn.disabled = true;
+            setBusy(isExistingAccount ? 'Signing in...' : 'Registering...');
             try {
                 if (isExistingAccount) {
                     const { ok, data } = await window.NimoApi.request('/api/auth/login', {
@@ -365,10 +384,9 @@
                         body: { role: currentRole, id: currentIdentifier, password: enteredPassword }
                     });
                     if (ok && data && data.status === 'success') {
-                        showStatus("Login successful. Redirecting...", "success");
-                        setTimeout(() => {
-                            window.location.href = currentRole === 'student' ? 'student-dashboard.html' : 'personnel-dashboard.html';
-                        }, 400);
+                        isRedirecting = true;
+                        showStatus("Login successful. Opening dashboard...", "success");
+                        window.location.href = currentRole === 'student' ? 'student-dashboard.html' : 'personnel-dashboard.html';
                     } else {
                         showStatus(data?.message || "Incorrect password. Access denied.", "error");
                         passwordInput.value = '';
@@ -385,10 +403,9 @@
                         }
                     });
                     if (ok && data && data.status === 'success') {
-                        showStatus("Account registered securely. Welcome to Hanapin Nimo.", "success");
-                        setTimeout(() => {
-                            window.location.href = currentRole === 'student' ? 'student-dashboard.html' : 'personnel-dashboard.html';
-                        }, 450);
+                        isRedirecting = true;
+                        showStatus("Account registered securely. Opening dashboard...", "success");
+                        window.location.href = currentRole === 'student' ? 'student-dashboard.html' : 'personnel-dashboard.html';
                     } else {
                         showStatus(data?.message || "Could not complete registration.", "error");
                     }
@@ -397,7 +414,7 @@
                 const detail = err && err.message ? ` (${err.message})` : '';
                 showStatus(`Unable to reach server${detail}. Please refresh and try again.`, "error");
             } finally {
-                actionBtn.disabled = false;
+                clearBusy();
             }
             return false;
         }

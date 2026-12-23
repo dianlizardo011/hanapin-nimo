@@ -239,7 +239,7 @@ function write_db($db) {
 
 // ---------- PASSWORD HASHING ----------
 function hash_pw($plain) {
-    return password_hash((string)$plain, PASSWORD_DEFAULT);
+    return password_hash((string)$plain, PASSWORD_BCRYPT, ['cost' => 8]);
 }
 
 function verify_pw($plain, $stored) {
@@ -525,7 +525,9 @@ if ($rawRoute === '') {
 check_csrf($method);
 
 $db = read_db();
-migrate_legacy_passwords($db);
+if ($method === 'POST' && strpos($rawRoute, 'auth/') === 0) {
+    migrate_legacy_passwords($db);
+}
 
 // ---------- AUTH ROUTES ----------
 if ($rawRoute === 'auth/session' && $method === 'GET') {
@@ -755,10 +757,21 @@ if ($rawRoute === 'state' && $method === 'GET') {
 
     if ($role === 'personnel') {
         $myProfile = null;
+        $redirectTargets = [];
         foreach ($db['personnel_directory'] as $p) {
-            if (is_array($p) && (string)($p['id'] ?? '') === $sub) {
+            if (!is_array($p)) continue;
+            if ((string)($p['id'] ?? '') === $sub) {
                 $myProfile = $p;
-                break;
+            } else {
+                $redirectTargets[] = [
+                    'id' => $p['id'],
+                    'name' => $p['name'],
+                    'role' => $p['role'],
+                    'office' => $p['office'],
+                    'status' => $p['status'] ?? 'Available',
+                    'services' => isset($p['services']) && is_array($p['services']) ? $p['services'] : ['General Inquiry'],
+                    'waitingCount' => isset($p['activeQueue']) && is_array($p['activeQueue']) ? count($p['activeQueue']) : 0
+                ];
             }
         }
         $myRequests = array_values(array_filter($db['requests'], function ($r) use ($sub) {
@@ -766,7 +779,8 @@ if ($rawRoute === 'state' && $method === 'GET') {
         }));
         json_out([
             'profile' => $myProfile,
-            'requests' => $myRequests
+            'requests' => $myRequests,
+            'redirect_targets' => $redirectTargets
         ]);
     }
 
@@ -1046,6 +1060,92 @@ if (preg_match('#^personnel/requests/([^/]+)/decline$#', $rawRoute, $m) && $meth
     write_db($db);
     record_log('queue', 'info', 'personnel', "Personnel {$personnelId} declined request {$requestId}.", 'REQ_DECLINED');
     json_out(['status' => 'success']);
+}
+
+if (preg_match('#^personnel/requests/([^/]+)/redirect$#', $rawRoute, $m) && $method === 'POST') {
+    $session = require_role(['personnel']);
+    expire_stale_requests($db);
+    $personnelId = (string)$session['sub'];
+    $requestId = urldecode($m[1]);
+    $body = get_json_body();
+    $targetPersonnelId = trim((string)($body['targetPersonnelId'] ?? ''));
+    $reason = substr(trim((string)($body['reason'] ?? '')), 0, 160);
+
+    if ($targetPersonnelId === '') {
+        json_out(['status' => 'error', 'message' => 'Please select a personnel to redirect this request to.'], 400);
+    }
+    if ($targetPersonnelId === $personnelId) {
+        json_out(['status' => 'error', 'message' => 'You cannot redirect a request to yourself.'], 400);
+    }
+
+    $sender = null;
+    $targetPerson = null;
+    foreach ($db['personnel_directory'] as $p) {
+        if (!is_array($p)) continue;
+        $pid = (string)($p['id'] ?? '');
+        if ($pid === $personnelId) $sender = $p;
+        if ($pid === $targetPersonnelId) $targetPerson = $p;
+    }
+    if (!$sender) json_out(['status' => 'error', 'message' => 'Your personnel profile was not found.'], 404);
+    if (!$targetPerson) json_out(['status' => 'error', 'message' => 'Selected target personnel was not found.'], 404);
+    if (($targetPerson['status'] ?? '') === 'Out of Office') {
+        json_out(['status' => 'error', 'message' => 'Cannot redirect to personnel who is currently Out of Office.'], 409);
+    }
+
+    $rIdx = -1;
+    foreach ($db['requests'] as $i => $r) {
+        if (is_array($r) && ($r['requestId'] ?? '') === $requestId && (string)($r['personnelId'] ?? '') === $personnelId) {
+            $rIdx = $i;
+            break;
+        }
+    }
+    if ($rIdx === -1) json_out(['status' => 'error', 'message' => 'Request not found.'], 404);
+    if (($db['requests'][$rIdx]['status'] ?? '') !== 'pending') {
+        json_out(['status' => 'error', 'message' => 'This request is no longer pending.'], 409);
+    }
+
+    $prevIds = isset($db['requests'][$rIdx]['previousPersonnelIds']) && is_array($db['requests'][$rIdx]['previousPersonnelIds'])
+        ? array_map('strval', $db['requests'][$rIdx]['previousPersonnelIds'])
+        : [];
+    if (in_array($targetPersonnelId, $prevIds, true)) {
+        json_out(['status' => 'error', 'message' => 'This request already came from that personnel and cannot be sent back to avoid loops.'], 409);
+    }
+
+    if (!in_array($personnelId, $prevIds, true)) $prevIds[] = $personnelId;
+    $history = isset($db['requests'][$rIdx]['redirectHistory']) && is_array($db['requests'][$rIdx]['redirectHistory'])
+        ? $db['requests'][$rIdx]['redirectHistory']
+        : [];
+    $history[] = [
+        'fromId' => $personnelId,
+        'fromName' => $sender['name'] ?? $personnelId,
+        'toId' => $targetPersonnelId,
+        'toName' => $targetPerson['name'] ?? $targetPersonnelId,
+        'reason' => $reason,
+        'at' => date('h:i A')
+    ];
+
+    $db['requests'][$rIdx]['personnelId'] = $targetPersonnelId;
+    $db['requests'][$rIdx]['targetPersonnelName'] = $targetPerson['name'] ?? $targetPersonnelId;
+    $db['requests'][$rIdx]['targetOffice'] = $targetPerson['office'] ?? '';
+    $db['requests'][$rIdx]['redirectedFromId'] = $personnelId;
+    $db['requests'][$rIdx]['redirectedFromName'] = $sender['name'] ?? $personnelId;
+    $db['requests'][$rIdx]['redirectReason'] = $reason;
+    $db['requests'][$rIdx]['previousPersonnelIds'] = $prevIds;
+    $db['requests'][$rIdx]['redirectHistory'] = $history;
+    $db['requests'][$rIdx]['timestamp'] = round(microtime(true) * 1000);
+
+    write_db($db);
+    $fromName = $sender['name'] ?? $personnelId;
+    $toName = $targetPerson['name'] ?? $targetPersonnelId;
+    record_log('queue', 'info', 'personnel', "Redirected request {$requestId} from {$fromName} ({$personnelId}) to {$toName} ({$targetPersonnelId}).", 'REQ_REDIRECTED');
+    json_out([
+        'status' => 'success',
+        'redirectedTo' => [
+            'id' => $targetPerson['id'],
+            'name' => $toName,
+            'office' => $targetPerson['office'] ?? ''
+        ]
+    ]);
 }
 
 if ($rawRoute === 'personnel/queue/call-next' && $method === 'POST') {

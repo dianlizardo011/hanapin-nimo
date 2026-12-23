@@ -194,7 +194,22 @@ function hashPassword(plainPassword) {
   return `scrypt$${salt}$${derived}`;
 }
 
-function verifyPassword(plainPassword, storedHash) {
+function scryptAsync(password, salt, keylen) {
+  return new Promise((resolve, reject) => {
+    crypto.scrypt(password, salt, keylen, (err, derivedKey) => {
+      if (err) return reject(err);
+      resolve(derivedKey);
+    });
+  });
+}
+
+async function hashPasswordAsync(plainPassword) {
+  const salt = crypto.randomBytes(16).toString('hex');
+  const derived = await scryptAsync(String(plainPassword), salt, 64);
+  return `scrypt$${salt}$${derived.toString('hex')}`;
+}
+
+async function verifyPasswordAsync(plainPassword, storedHash) {
   if (typeof plainPassword !== 'string' || typeof storedHash !== 'string') return false;
   if (!storedHash.startsWith('scrypt$')) return false;
   const parts = storedHash.split('$');
@@ -202,7 +217,7 @@ function verifyPassword(plainPassword, storedHash) {
   const [, salt, expectedHex] = parts;
   if (!salt || !expectedHex) return false;
   try {
-    const derived = crypto.scryptSync(plainPassword, salt, 64);
+    const derived = await scryptAsync(plainPassword, salt, 64);
     const expected = Buffer.from(expectedHex, 'hex');
     if (derived.length !== expected.length) return false;
     return crypto.timingSafeEqual(derived, expected);
@@ -322,13 +337,13 @@ function isAdminConfigured(db) {
   return getEnvAdminPin().length > 0 || !!(db.admin_credential && typeof db.admin_credential.passwordHash === 'string');
 }
 
-function verifyAdminPin(pin, db) {
+async function verifyAdminPinAsync(pin, db) {
   const envPin = getEnvAdminPin();
   if (envPin.length > 0) {
     return safeEqualStrings(pin, envPin);
   }
   if (db.admin_credential && typeof db.admin_credential.passwordHash === 'string') {
-    return verifyPassword(pin, db.admin_credential.passwordHash);
+    return verifyPasswordAsync(pin, db.admin_credential.passwordHash);
   }
   return false;
 }
@@ -607,7 +622,7 @@ app.post('/api/auth/check', (req, res) => {
   return res.json({ status: 'success', exists });
 });
 
-app.post('/api/auth/login', (req, res) => {
+app.post('/api/auth/login', async (req, res) => {
   const role = req.body?.role;
   const id = typeof req.body?.id === 'string' ? req.body.id.trim() : '';
   const password = typeof req.body?.password === 'string' ? req.body.password : '';
@@ -639,7 +654,8 @@ app.post('/api/auth/login', (req, res) => {
 
   const accKey = `nimo_${role}_${id}`;
   const account = db.accounts[accKey];
-  if (!account || !account.passwordHash || !verifyPassword(password, account.passwordHash)) {
+  const valid = Boolean(account && account.passwordHash && await verifyPasswordAsync(password, account.passwordHash));
+  if (!valid) {
     recordLog('security', 'warn', role, `Failed login attempt for ${role} ID ${id}.`, 'LOGIN_FAIL');
     return res.status(401).json({ status: 'error', message: 'Incorrect password. Access denied.' });
   }
@@ -649,7 +665,7 @@ app.post('/api/auth/login', (req, res) => {
   return res.json({ status: 'success', user: { id, role } });
 });
 
-app.post('/api/auth/register', (req, res) => {
+app.post('/api/auth/register', async (req, res) => {
   const role = req.body?.role;
   const id = typeof req.body?.id === 'string' ? req.body.id.trim() : '';
   const password = typeof req.body?.password === 'string' ? req.body.password : '';
@@ -693,7 +709,7 @@ app.post('/api/auth/register', (req, res) => {
 
   const nowIso = new Date().toISOString();
   db.accounts[accKey] = {
-    passwordHash: hashPassword(password),
+    passwordHash: await hashPasswordAsync(password),
     role,
     id,
     createdAt: nowIso,
@@ -706,7 +722,7 @@ app.post('/api/auth/register', (req, res) => {
   return res.status(201).json({ status: 'success', user: { id, role } });
 });
 
-app.post('/api/auth/admin-setup', (req, res) => {
+app.post('/api/auth/admin-setup', async (req, res) => {
   const pin = typeof req.body?.pin === 'string' ? req.body.pin.trim() : '';
   const confirmPin = typeof req.body?.confirmPin === 'string' ? req.body.confirmPin.trim() : '';
 
@@ -722,7 +738,7 @@ app.post('/api/auth/admin-setup', (req, res) => {
   }
 
   db.admin_credential = {
-    passwordHash: hashPassword(pin),
+    passwordHash: await hashPasswordAsync(pin),
     claimedAt: new Date().toISOString()
   };
   writeDb(db);
@@ -732,14 +748,15 @@ app.post('/api/auth/admin-setup', (req, res) => {
   return res.status(201).json({ status: 'success', user: { id: 'admin', role: 'admin' } });
 });
 
-app.post('/api/auth/admin-login', (req, res) => {
+app.post('/api/auth/admin-login', async (req, res) => {
   const pin = typeof req.body?.pin === 'string' ? req.body.pin.trim() : '';
   const db = readDb();
 
   if (!isAdminConfigured(db)) {
     return res.status(409).json({ status: 'error', message: 'Admin PIN has not been set up yet.' });
   }
-  if (!pin || !verifyAdminPin(pin, db)) {
+  const validPin = Boolean(pin && await verifyAdminPinAsync(pin, db));
+  if (!validPin) {
     recordLog('security', 'warn', 'admin', 'Failed Administrator PIN login attempt.', 'ADMIN_LOGIN_FAIL');
     return res.status(401).json({ status: 'error', message: 'Incorrect Administrator PIN.' });
   }
@@ -819,9 +836,21 @@ app.get('/api/state', requireRole('student', 'personnel', 'admin'), (req, res) =
   if (role === 'personnel') {
     const myProfile = db.personnel_directory.find(p => p && String(p.id) === String(sub)) || null;
     const myRequests = db.requests.filter(r => r && String(r.personnelId) === String(sub));
+    const redirectTargets = db.personnel_directory
+      .filter(p => p && String(p.id) !== String(sub))
+      .map(p => ({
+        id: p.id,
+        name: p.name,
+        role: p.role,
+        office: p.office,
+        status: p.status || 'Available',
+        services: Array.isArray(p.services) ? p.services : ['General Inquiry'],
+        waitingCount: Array.isArray(p.activeQueue) ? p.activeQueue.length : 0
+      }));
     return res.json({
       profile: myProfile,
-      requests: myRequests
+      requests: myRequests,
+      redirect_targets: redirectTargets
     });
   }
 
@@ -1108,6 +1137,93 @@ app.post('/api/personnel/requests/:requestId/decline', requireRole('personnel'),
   return res.json({ status: 'success' });
 });
 
+app.post('/api/personnel/requests/:requestId/redirect', requireRole('personnel'), (req, res) => {
+  const personnelId = String(req.session.sub);
+  const { requestId } = req.params;
+  const targetPersonnelId = typeof req.body?.targetPersonnelId === 'string' ? req.body.targetPersonnelId.trim() : '';
+  const reason = typeof req.body?.reason === 'string' ? req.body.reason.trim().slice(0, 160) : '';
+
+  if (!targetPersonnelId) {
+    return res.status(400).json({ status: 'error', message: 'Please select a personnel to redirect this request to.' });
+  }
+  if (targetPersonnelId === personnelId) {
+    return res.status(400).json({ status: 'error', message: 'You cannot redirect a request to yourself.' });
+  }
+
+  const db = readDb();
+  expireStaleRequests(db);
+
+  const sender = db.personnel_directory.find(p => p && String(p.id) === personnelId);
+  if (!sender) {
+    return res.status(404).json({ status: 'error', message: 'Your personnel profile was not found.' });
+  }
+
+  const targetPerson = db.personnel_directory.find(p => p && String(p.id) === targetPersonnelId);
+  if (!targetPerson) {
+    return res.status(404).json({ status: 'error', message: 'Selected target personnel was not found.' });
+  }
+  if (targetPerson.status === 'Out of Office') {
+    return res.status(409).json({ status: 'error', message: 'Cannot redirect to personnel who is currently Out of Office.' });
+  }
+
+  const targetReq = db.requests.find(r => r && r.requestId === requestId && String(r.personnelId) === personnelId);
+  if (!targetReq) {
+    return res.status(404).json({ status: 'error', message: 'Request not found.' });
+  }
+  if (targetReq.status !== 'pending') {
+    return res.status(409).json({ status: 'error', message: 'This request is no longer pending.' });
+  }
+
+  const prevIds = Array.isArray(targetReq.previousPersonnelIds) ? targetReq.previousPersonnelIds.map(String) : [];
+  if (prevIds.includes(targetPersonnelId)) {
+    return res.status(409).json({
+      status: 'error',
+      message: 'This request already came from that personnel and cannot be sent back to avoid loops.'
+    });
+  }
+
+  if (!prevIds.includes(personnelId)) {
+    prevIds.push(personnelId);
+  }
+  const history = Array.isArray(targetReq.redirectHistory) ? targetReq.redirectHistory : [];
+  const timeLabel = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  history.push({
+    fromId: personnelId,
+    fromName: sender.name,
+    toId: targetPersonnelId,
+    toName: targetPerson.name,
+    reason,
+    at: timeLabel
+  });
+
+  targetReq.personnelId = targetPersonnelId;
+  targetReq.targetPersonnelName = targetPerson.name;
+  targetReq.targetOffice = targetPerson.office;
+  targetReq.redirectedFromId = personnelId;
+  targetReq.redirectedFromName = sender.name;
+  targetReq.redirectReason = reason;
+  targetReq.previousPersonnelIds = prevIds;
+  targetReq.redirectHistory = history;
+  targetReq.timestamp = Date.now(); // Fresh 5-minute window for receiving personnel
+
+  writeDb(db);
+  recordLog(
+    'queue',
+    'info',
+    'personnel',
+    `Redirected request ${requestId} from ${sender.name} (${personnelId}) to ${targetPerson.name} (${targetPersonnelId}).`,
+    'REQ_REDIRECTED'
+  );
+  return res.json({
+    status: 'success',
+    redirectedTo: {
+      id: targetPerson.id,
+      name: targetPerson.name,
+      office: targetPerson.office
+    }
+  });
+});
+
 app.post('/api/personnel/queue/call-next', requireRole('personnel'), (req, res) => {
   const personnelId = req.session.sub;
   const db = readDb();
@@ -1232,7 +1348,7 @@ app.post('/api/admin/students/:lrn/suspend', requireRole('admin'), (req, res) =>
   return res.json({ status: 'success', suspended });
 });
 
-app.post('/api/admin/accounts/:role/:id/reset-password', requireRole('admin'), (req, res) => {
+app.post('/api/admin/accounts/:role/:id/reset-password', requireRole('admin'), async (req, res) => {
   const { role, id } = req.params;
   const newPassword = typeof req.body?.newPassword === 'string' ? req.body.newPassword.trim() : '';
 
@@ -1254,7 +1370,7 @@ app.post('/api/admin/accounts/:role/:id/reset-password', requireRole('admin'), (
     ...existing,
     role,
     id: String(id),
-    passwordHash: hashPassword(newPassword),
+    passwordHash: await hashPasswordAsync(newPassword),
     passwordResetAt: new Date().toISOString()
   };
   delete db.accounts[accKey].password;

@@ -1720,6 +1720,140 @@ textarea:focus-visible {
 .log-cat-security { background: #ede9fe; color: #5b21b6; }
 .log-cat-recovery { background: #dcfce7; color: #15803d; }
 
+/* Quick Concern Filter (Student Directory) */
+.search-controls-row {
+    display: flex;
+    gap: 0.65rem;
+    margin-top: 1rem;
+    flex-wrap: wrap;
+}
+
+.search-controls-row .search-field {
+    flex: 1 1 260px;
+    margin-top: 0;
+}
+
+.concern-filter-wrap {
+    flex: 0 1 230px;
+    min-width: 190px;
+}
+
+.concern-select {
+    width: 100%;
+    height: 100%;
+    min-height: 46px;
+    padding: 0.65rem 0.85rem;
+    font-size: 0.86rem;
+    font-weight: 600;
+    border: 1.5px solid var(--dory-blue-border);
+    background: var(--surface-solid);
+    border-radius: var(--radius-md);
+    color: var(--text-dark);
+    outline: none;
+    cursor: pointer;
+    transition: border-color 0.16s var(--ease), box-shadow 0.16s var(--ease);
+}
+
+.concern-select:focus {
+    border-color: var(--nemo-orange);
+    box-shadow: 0 0 0 3px rgba(255, 122, 24, 0.16);
+}
+
+/* Standardized Service Quick-Add Buttons (Personnel Profile) */
+.service-quick-label {
+    display: block;
+    font-size: 0.72rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    margin-top: 0.45rem;
+    margin-bottom: 0.35rem;
+}
+
+.service-quick-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+}
+
+.service-chip-btn {
+    padding: 0.28rem 0.62rem;
+    font-size: 0.72rem;
+    font-weight: 600;
+    color: var(--dory-blue-hover);
+    background: var(--dory-blue-soft);
+    border: 1px solid var(--dory-blue-border);
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    transition: background-color 0.14s var(--ease), border-color 0.14s var(--ease), color 0.14s var(--ease);
+}
+
+.service-chip-btn:hover {
+    background: #bae6fd;
+    border-color: var(--dory-blue);
+}
+
+.service-chip-btn.is-selected {
+    background: var(--nemo-orange-soft);
+    border-color: var(--nemo-orange);
+    color: var(--nemo-orange-hover);
+}
+
+/* Redirect Request Badge & Action Button (Personnel Queue) */
+.request-redirect-note {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.38rem;
+    margin-top: 0.4rem;
+    padding: 0.38rem 0.58rem;
+    border-radius: var(--radius-sm);
+    background: var(--dory-blue-soft);
+    border: 1px solid var(--dory-blue-border);
+    color: var(--dory-blue-hover);
+    font-size: 0.74rem;
+    font-weight: 600;
+    line-height: 1.35;
+}
+
+.request-row-actions {
+    flex-wrap: wrap;
+}
+
+.redirect-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.3rem;
+    background: var(--dory-blue-soft);
+    color: var(--dory-blue-hover);
+    border: 1px solid var(--dory-blue-border);
+    padding: 0.42rem 0.72rem;
+    font-size: 0.76rem;
+    font-weight: 700;
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background-color 0.16s var(--ease), border-color 0.16s var(--ease);
+}
+
+.redirect-btn:hover {
+    background: #bae6fd;
+    border-color: var(--dory-blue);
+}
+
+.redirect-context-box {
+    padding: 0.68rem 0.85rem;
+    border-radius: var(--radius-md);
+    background: var(--surface-muted);
+    border: 1px solid var(--border);
+    font-size: 0.8rem;
+    color: var(--text-body);
+    line-height: 1.45;
+}
+
+.redirect-context-box strong {
+    color: var(--nemo-navy);
+}
+
 /* Utilities */
 .hidden { display: none !important; }
 

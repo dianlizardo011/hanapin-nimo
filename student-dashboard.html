@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Hanapin Nimo - Student Dashboard (DNIHS)</title>
-    <link rel="stylesheet" href="style.css?v=7">
+    <link rel="stylesheet" href="style.css?v=8">
     <script src="ui-dialogs.js?v=6"></script>
     <script src="cloud-sync.js?v=8"></script>
 </head>
@@ -87,19 +87,26 @@
             </div>
         </section>
 
-        <!-- Search Bar -->
+        <!-- Search Bar & Quick Concern Filter -->
         <section class="hero-banner">
             <h1>Search for Personnel or Service</h1>
-            <p>Locate DNIHS teachers and staff, view reported availability, and join virtual queues.</p>
-            <div class="search-field">
-                <svg class="icon icon-md search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
-                <input
-                    type="text"
-                    id="search-input"
-                    class="search-input"
-                    placeholder="Search by name, position, office, building, or service..."
-                    oninput="filterPersonnel()"
-                >
+            <p>Locate DNIHS teachers and staff, filter by concern, and join virtual queues.</p>
+            <div class="search-controls-row">
+                <div class="search-field">
+                    <svg class="icon icon-md search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+                    <input
+                        type="text"
+                        id="search-input"
+                        class="search-input"
+                        placeholder="Search by name, position, office, building, or service..."
+                        oninput="filterPersonnel()"
+                    >
+                </div>
+                <div class="concern-filter-wrap">
+                    <select id="concern-filter-select" class="concern-select" aria-label="Filter by concern or service" onchange="filterPersonnel()">
+                        <option value="">All Concerns / Services</option>
+                    </select>
+                </div>
             </div>
         </section>
 
@@ -187,6 +194,7 @@
                 };
 
                 renderStatusAndQueue();
+                populateConcernFilter();
                 const q = document.getElementById('search-input').value;
                 renderPersonnel(q);
             } catch {
@@ -209,25 +217,82 @@
             );
         }
 
+        function populateConcernFilter() {
+            const select = document.getElementById('concern-filter-select');
+            if (!select) return;
+            const currentVal = select.value;
+            const serviceMap = new Map();
+            latestState.personnel_directory.forEach(p => {
+                if (!p || !Array.isArray(p.services)) return;
+                p.services.forEach(s => {
+                    const clean = String(s || '').trim();
+                    if (!clean) return;
+                    const key = clean.toLowerCase();
+                    if (!serviceMap.has(key)) serviceMap.set(key, clean);
+                });
+            });
+            const sortedServices = Array.from(serviceMap.values()).sort((a, b) => a.localeCompare(b));
+            const existingOptions = Array.from(select.options).slice(1).map(o => o.value);
+            const isSame = existingOptions.length === sortedServices.length &&
+                existingOptions.every((v, i) => v === sortedServices[i]);
+            if (isSame) return;
+
+            select.innerHTML = '<option value="">All Concerns / Services</option>';
+            sortedServices.forEach(srv => {
+                const opt = document.createElement('option');
+                opt.value = srv;
+                opt.textContent = srv;
+                select.appendChild(opt);
+            });
+            if (currentVal && sortedServices.includes(currentVal)) {
+                select.value = currentVal;
+            } else {
+                select.value = '';
+            }
+        }
+
+        function statusSortRank(status) {
+            if (status === 'Available') return 0;
+            if (status === 'Busy') return 1;
+            return 2;
+        }
+
         function renderPersonnel(filterText = '') {
             if (!isAuthorizedStudent) return;
             const listContainer = document.getElementById('personnel-list');
             const directory = latestState.personnel_directory;
+            const concernSelect = document.getElementById('concern-filter-select');
+            const selectedConcern = concernSelect ? concernSelect.value.trim().toLowerCase() : '';
             listContainer.innerHTML = '';
 
             const isAlreadyCommitted = studentHasActiveCommitment();
-            const term = filterText.toLowerCase();
+            const term = filterText.trim().toLowerCase();
 
-            const filtered = directory.filter(p => {
-                const matchName = p.name ? p.name.toLowerCase().includes(term) : false;
-                const matchRole = p.role ? p.role.toLowerCase().includes(term) : false;
-                const matchOffice = p.office ? p.office.toLowerCase().includes(term) : false;
-                const matchLoc = p.currentLocation ? p.currentLocation.toLowerCase().includes(term) : false;
-                const matchServices = Array.isArray(p.services)
-                    ? p.services.some(s => s.toLowerCase().includes(term))
-                    : false;
-                return matchName || matchRole || matchOffice || matchLoc || matchServices;
-            });
+            const filtered = directory
+                .filter(p => {
+                    if (selectedConcern) {
+                        const hasConcern = Array.isArray(p.services)
+                            ? p.services.some(s => String(s || '').trim().toLowerCase() === selectedConcern)
+                            : false;
+                        if (!hasConcern) return false;
+                    }
+                    if (!term) return true;
+                    const matchName = p.name ? p.name.toLowerCase().includes(term) : false;
+                    const matchRole = p.role ? p.role.toLowerCase().includes(term) : false;
+                    const matchOffice = p.office ? p.office.toLowerCase().includes(term) : false;
+                    const matchLoc = p.currentLocation ? p.currentLocation.toLowerCase().includes(term) : false;
+                    const matchServices = Array.isArray(p.services)
+                        ? p.services.some(s => String(s || '').toLowerCase().includes(term))
+                        : false;
+                    return matchName || matchRole || matchOffice || matchLoc || matchServices;
+                })
+                .sort((a, b) => {
+                    const rankDiff = statusSortRank(a.status) - statusSortRank(b.status);
+                    if (rankDiff !== 0) return rankDiff;
+                    const waitDiff = (Number(a.waitingCount) || 0) - (Number(b.waitingCount) || 0);
+                    if (waitDiff !== 0) return waitDiff;
+                    return String(a.name || '').localeCompare(String(b.name || ''));
+                });
 
             if (filtered.length === 0) {
                 listContainer.innerHTML = `
@@ -424,10 +489,24 @@
                 statusBanner.classList.remove('hidden');
                 cancelBtn.classList.remove('hidden');
                 dismissBtn.classList.add('hidden');
-                statusIcon.style.color = 'var(--nemo-orange)';
-                statusIcon.innerHTML = nimoIcon('clock', 'icon-md');
-                document.getElementById('request-status-title').textContent = "Request Pending Personnel Review";
-                document.getElementById('request-status-desc').textContent = `Waiting for response regarding: "${myRequest.service}". (Auto-cancels in 5 mins)`;
+                const matchedPerson = latestState.personnel_directory.find(p => p && String(p.id) === String(myRequest.personnelId));
+                const currentHandlerName = myRequest.targetPersonnelName || (matchedPerson ? matchedPerson.name : 'assigned personnel');
+                const currentHandlerOffice = myRequest.targetOffice || (matchedPerson ? matchedPerson.office : '');
+
+                if (myRequest.redirectedFromName) {
+                    statusBanner.classList.add('is-info');
+                    statusIcon.style.color = 'var(--dory-blue-hover)';
+                    statusIcon.innerHTML = nimoIcon('info', 'icon-md');
+                    document.getElementById('request-status-title').textContent = `Request Redirected to ${currentHandlerName}`;
+                    const officePart = currentHandlerOffice ? ` (${currentHandlerOffice})` : '';
+                    const reasonPart = myRequest.redirectReason ? ` Note: "${myRequest.redirectReason}".` : '';
+                    document.getElementById('request-status-desc').textContent = `Forwarded by ${myRequest.redirectedFromName} to ${currentHandlerName}${officePart} for "${myRequest.service}".${reasonPart} You may wait or cancel anytime.`;
+                } else {
+                    statusIcon.style.color = 'var(--nemo-orange)';
+                    statusIcon.innerHTML = nimoIcon('clock', 'icon-md');
+                    document.getElementById('request-status-title').textContent = "Request Pending Personnel Review";
+                    document.getElementById('request-status-desc').textContent = `Sent to ${currentHandlerName} regarding "${myRequest.service}". (Auto-cancels in 5 mins)`;
+                }
             } else if (myRequest && myRequest.status === 'declined' && myRequest.requestId !== dismissedId) {
                 statusBanner.classList.add('is-danger');
                 statusBanner.classList.remove('hidden');

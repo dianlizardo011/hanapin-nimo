@@ -1,15 +1,15 @@
 {
   "stats": {
     "firstStartedAt": "2026-12-23T04:48:13.880Z",
-    "lastBootAt": "2026-12-23T05:58:59.053Z",
-    "lastHeartbeatAt": "2026-12-23T05:58:59.053Z",
-    "totalStarts": 5,
-    "totalUptimeMs": 420706,
-    "totalDowntimeMs": 3727090,
-    "failedRequests": 15,
+    "lastBootAt": "2026-12-23T09:47:13.322Z",
+    "lastHeartbeatAt": "2026-12-23T09:47:13.322Z",
+    "totalStarts": 7,
+    "totalUptimeMs": 661040,
+    "totalDowntimeMs": 17155804,
+    "failedRequests": 17,
     "queueAnomalies": 0,
     "securityEvents": 29,
-    "recoveryEvents": 5
+    "recoveryEvents": 7
   },
   "entries": [
     {
@@ -497,6 +497,60 @@
       "actorRole": "anonymous",
       "code": "401",
       "message": "HTTP 401 on DELETE /api/api/admin/whitelist/6439240"
+    },
+    {
+      "id": "LOG-1798018967767-207794",
+      "timestamp": "2026-12-23T09:42:47.767Z",
+      "category": "recovery",
+      "level": "warn",
+      "actorRole": "system",
+      "code": "RESTART_GAP",
+      "message": "Recovered after 13429s server pause/restart."
+    },
+    {
+      "id": "LOG-1798018967768-16e3aa",
+      "timestamp": "2026-12-23T09:42:47.768Z",
+      "category": "uptime",
+      "level": "info",
+      "actorRole": "system",
+      "code": "BOOT",
+      "message": "Server started (boot #6)."
+    },
+    {
+      "id": "LOG-1798018968096-2d4cb9",
+      "timestamp": "2026-12-23T09:42:48.096Z",
+      "category": "recovery",
+      "level": "info",
+      "actorRole": "system",
+      "code": "PWD_MIGRATION",
+      "message": "Upgraded 6 account password(s) to salted scrypt hash."
+    },
+    {
+      "id": "LOG-1798019233322-03e634",
+      "timestamp": "2026-12-23T09:47:13.322Z",
+      "category": "uptime",
+      "level": "info",
+      "actorRole": "system",
+      "code": "BOOT",
+      "message": "Server started (boot #7)."
+    },
+    {
+      "id": "LOG-1798019244932-e4bb33",
+      "timestamp": "2026-12-23T09:47:24.932Z",
+      "category": "error",
+      "level": "warn",
+      "actorRole": "anonymous",
+      "code": "400",
+      "message": "HTTP 400 on POST /api/api/auth/check"
+    },
+    {
+      "id": "LOG-1798019244953-550cc8",
+      "timestamp": "2026-12-23T09:47:24.953Z",
+      "category": "error",
+      "level": "warn",
+      "actorRole": "anonymous",
+      "code": "401",
+      "message": "HTTP 401 on POST /api/api/personnel/requests/REQ-1/redirect"
     }
   ]
 }

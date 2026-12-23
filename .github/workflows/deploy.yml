@@ -29,3 +29,16 @@ jobs:
             **/.git/**
             **/.github/**
             **/node_modules/**
+            nimo_cloud_db.json
+            nimo_cloud_db.bak.json
+            nimo_cloud_db*.tmp
+            nimo_system_logs.json
+            nimo_system_logs*.tmp
+            .nimo_secret
+            .env*
+            server.js
+            package.json
+            package-lock.json
+            metadata.json
+            README.md
+            public/**

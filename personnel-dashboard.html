@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Hanapin Nimo - Personnel Dashboard (DNIHS)</title>
-    <link rel="stylesheet" href="style.css?v=7">
+    <link rel="stylesheet" href="style.css?v=8">
     <script src="ui-dialogs.js?v=6"></script>
     <script src="cloud-sync.js?v=8"></script>
 </head>
@@ -185,6 +185,36 @@
         </div>
     </div>
 
+    <!-- REDIRECT REQUEST MODAL (Anti-Ping-Pong) -->
+    <div id="redirect-request-modal" class="modal-overlay hidden" onclick="closeRedirectModal()">
+        <div class="modal-content" onclick="event.stopPropagation()">
+            <h3 class="modal-title">
+                <svg class="icon icon-md" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="color: var(--dory-blue);"><polyline points="15 14 20 9 15 4"/><path d="M4 20v-7a4 4 0 0 1 4-4h12"/></svg>
+                Redirect Student Request
+            </h3>
+            <p class="modal-subtitle">
+                Forward this request directly to the right DNIHS personnel. Previous handlers cannot be selected again to prevent loops.
+            </p>
+            <form onsubmit="confirmRedirectRequest(event)" class="modal-form">
+                <div id="redirect-context-info" class="redirect-context-box"></div>
+                <div>
+                    <label class="field-label" for="redirect-target-select">Send To Personnel</label>
+                    <select id="redirect-target-select" required>
+                        <option value="" disabled selected>-- Select personnel --</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="field-label" for="redirect-reason-input">Short Reason (Optional)</label>
+                    <input type="text" id="redirect-reason-input" maxlength="160" placeholder="e.g. Handles Birth Certificate / PSA requests">
+                </div>
+                <div class="modal-actions" style="margin-top: 0.75rem;">
+                    <button type="button" onclick="closeRedirectModal()" class="btn-secondary">Cancel</button>
+                    <button type="submit" class="btn-request" style="flex: 1;">Redirect Request</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
     <!-- PROFILE SETUP & PHOTO UPLOAD MODAL -->
     <div id="profile-setup-modal" class="modal-overlay hidden">
         <div class="modal-content" style="max-width: 29rem;">
@@ -223,7 +253,9 @@
                 </div>
                 <div>
                     <label class="field-label" for="prof-services">Services / Concerns Handled (Separate with commas)</label>
-                    <input type="text" id="prof-services" placeholder="e.g. Form 137 / SF10, Certificate of Enrollment, Grade Inquiries" required>
+                    <input type="text" id="prof-services" oninput="syncServiceQuickChips()" placeholder="e.g. PSA / Birth Certificate, Form 137 / SF10, Grade Inquiries" required>
+                    <span class="service-quick-label">Quick Add Common DNIHS Services (keeps labels consistent):</span>
+                    <div id="service-quick-grid" class="service-quick-grid"></div>
                 </div>
                 <div class="modal-actions" style="margin-top: 0.75rem;">
                     <button type="button" id="prof-cancel-btn" onclick="closeProfileModal()" class="btn-secondary hidden">Cancel</button>
@@ -239,10 +271,27 @@
         let pollTimer = null;
         let myProfile = null;
         let myRequests = [];
+        let redirectTargets = [];
         let selectedRequestIdForAccept = null;
+        let selectedRequestIdForRedirect = null;
         let processedPhotoBase64 = "";
         let isEditingProfile = false;
         let initialSyncFinished = false;
+
+        const DNIHS_SERVICE_SUGGESTIONS = [
+            "PSA / Birth Certificate",
+            "Form 137 / SF10",
+            "Certificate of Enrollment",
+            "Good Moral Certificate",
+            "Report Card / SF9",
+            "Grade Inquiries",
+            "Library Card / Borrowing",
+            "Student Clearance",
+            "Transfer / Shifting",
+            "ICT / Account Assistance",
+            "Class Advising / Concerns",
+            "Parent / Guardian Consultation"
+        ];
 
         function handleSchoolLogoError(img) {
             img.onerror = null;
@@ -320,6 +369,7 @@
 
                 myProfile = data.profile || null;
                 myRequests = Array.isArray(data.requests) ? data.requests : [];
+                redirectTargets = Array.isArray(data.redirect_targets) ? data.redirect_targets : [];
                 initialSyncFinished = true;
                 applyProfileView();
             } catch {
@@ -365,8 +415,53 @@
             renderQueue();
         }
 
+        function renderServiceQuickChips() {
+            const grid = document.getElementById('service-quick-grid');
+            if (!grid) return;
+            grid.innerHTML = '';
+            DNIHS_SERVICE_SUGGESTIONS.forEach(srv => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'service-chip-btn';
+                btn.dataset.service = srv;
+                btn.textContent = srv;
+                btn.onclick = () => toggleQuickService(srv);
+                grid.appendChild(btn);
+            });
+            syncServiceQuickChips();
+        }
+
+        function parseServicesInput() {
+            const input = document.getElementById('prof-services');
+            if (!input) return [];
+            return input.value.split(',').map(s => s.trim()).filter(Boolean);
+        }
+
+        function syncServiceQuickChips() {
+            const currentLower = new Set(parseServicesInput().map(s => s.toLowerCase()));
+            document.querySelectorAll('#service-quick-grid .service-chip-btn').forEach(btn => {
+                const isSel = currentLower.has((btn.dataset.service || '').toLowerCase());
+                btn.classList.toggle('is-selected', isSel);
+            });
+        }
+
+        function toggleQuickService(srv) {
+            const input = document.getElementById('prof-services');
+            if (!input) return;
+            const list = parseServicesInput();
+            const idx = list.findIndex(s => s.toLowerCase() === srv.toLowerCase());
+            if (idx !== -1) {
+                list.splice(idx, 1);
+            } else {
+                list.push(srv);
+            }
+            input.value = list.join(', ');
+            syncServiceQuickChips();
+        }
+
         function openFirstTimeSetupModal() {
             isEditingProfile = true;
+            renderServiceQuickChips();
             document.getElementById('modal-heading').textContent = "Complete Your DNIHS Profile";
             document.getElementById('prof-cancel-btn').classList.add('hidden');
             document.getElementById('profile-setup-modal').classList.remove('hidden');
@@ -385,6 +480,7 @@
                 document.getElementById('prof-location').value = myProfile.currentLocation || '';
                 document.getElementById('prof-services').value = Array.isArray(myProfile.services) ? myProfile.services.join(', ') : '';
             }
+            renderServiceQuickChips();
             document.getElementById('modal-heading').textContent = "Edit Profile & Photo";
             document.getElementById('prof-cancel-btn').classList.remove('hidden');
             document.getElementById('profile-setup-modal').classList.remove('hidden');
@@ -489,17 +585,27 @@
                 const item = document.createElement('div');
                 item.className = 'request-row';
 
+                const redirectHtml = req.redirectedFromName
+                    ? `<div class="request-redirect-note">
+                            <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="margin-top: 0.08rem;"><polyline points="15 14 20 9 15 4"/><path d="M4 20v-7a4 4 0 0 1 4-4h12"/></svg>
+                            <span>Redirected from <strong>${escapeHtml(req.redirectedFromName)}</strong>${req.redirectReason ? ` — ${escapeHtml(req.redirectReason)}` : ''}</span>
+                       </div>`
+                    : '';
+
                 item.innerHTML = `
                     <div class="request-row-title">Student LRN: ${escapeHtml(req.studentId)}</div>
                     <div class="request-row-service">${escapeHtml(req.service)}</div>
                     <div class="request-row-note">"${escapeHtml(req.note)}"</div>
+                    ${redirectHtml}
                     <div class="request-row-meta">Requested at ${escapeHtml(req.createdAt)}</div>
                     <div class="request-row-actions">
                         <button type="button" class="btn-request js-accept-btn" style="padding: 0.45rem 0.75rem; font-size: 0.78rem; width: auto; flex: 1;">Accept & Choose Location</button>
+                        <button type="button" class="redirect-btn js-redirect-btn">Redirect</button>
                         <button type="button" class="logout-btn js-decline-btn">Decline</button>
                     </div>
                 `;
                 item.querySelector('.js-accept-btn').onclick = () => promptAcceptModal(req.requestId);
+                item.querySelector('.js-redirect-btn').onclick = () => promptRedirectModal(req.requestId);
                 item.querySelector('.js-decline-btn').onclick = () => declineRequest(req.requestId);
                 container.appendChild(item);
             });
@@ -588,6 +694,123 @@
                     customAlert(data?.message || "Could not decline request.", "Error", "warning");
                 }
                 await refreshState();
+            } catch {
+                customAlert("Connection error. Please try again.", "Network Error", "error");
+            }
+        }
+
+        function promptRedirectModal(requestId) {
+            const req = myRequests.find(r => r && r.requestId === requestId && r.status === 'pending');
+            if (!req) return;
+            if (!redirectTargets || redirectTargets.length === 0) {
+                customAlert("No other registered personnel are available to redirect this request to yet.", "No Redirect Targets", "info");
+                return;
+            }
+
+            selectedRequestIdForRedirect = requestId;
+            const prevIds = new Set(Array.isArray(req.previousPersonnelIds) ? req.previousPersonnelIds.map(String) : []);
+            const reqServiceLower = String(req.service || '').toLowerCase();
+            const reqNoteLower = String(req.note || '').toLowerCase();
+
+            const ctxBox = document.getElementById('redirect-context-info');
+            ctxBox.innerHTML = `
+                <div><strong>Student LRN:</strong> ${escapeHtml(req.studentId)}</div>
+                <div><strong>Concern:</strong> ${escapeHtml(req.service)} — "${escapeHtml(req.note)}"</div>
+                ${req.redirectedFromName ? `<div style="margin-top:0.2rem; color: var(--dory-blue-hover);"><strong>Previously from:</strong> ${escapeHtml(req.redirectedFromName)} (locked to prevent loop)</div>` : ''}
+            `;
+
+            const statusRank = (s) => (s === 'Available' ? 0 : s === 'Busy' ? 1 : 2);
+            const sortedTargets = redirectTargets.slice().sort((a, b) => {
+                const aPrev = prevIds.has(String(a.id)) ? 1 : 0;
+                const bPrev = prevIds.has(String(b.id)) ? 1 : 0;
+                if (aPrev !== bPrev) return aPrev - bPrev;
+
+                const aMatch = Array.isArray(a.services) && a.services.some(s => {
+                    const sl = String(s || '').toLowerCase();
+                    return sl && (sl === reqServiceLower || reqNoteLower.includes(sl));
+                }) ? 0 : 1;
+                const bMatch = Array.isArray(b.services) && b.services.some(s => {
+                    const sl = String(s || '').toLowerCase();
+                    return sl && (sl === reqServiceLower || reqNoteLower.includes(sl));
+                }) ? 0 : 1;
+                if (aMatch !== bMatch) return aMatch - bMatch;
+
+                const rDiff = statusRank(a.status) - statusRank(b.status);
+                if (rDiff !== 0) return rDiff;
+                return (Number(a.waitingCount) || 0) - (Number(b.waitingCount) || 0);
+            });
+
+            const select = document.getElementById('redirect-target-select');
+            select.innerHTML = '<option value="" disabled selected>-- Select personnel --</option>';
+            let eligibleCount = 0;
+
+            sortedTargets.forEach(t => {
+                const opt = document.createElement('option');
+                opt.value = t.id;
+                const isPrev = prevIds.has(String(t.id));
+                const isOut = t.status === 'Out of Office';
+                let label = `${t.name} — ${t.role} (${t.status} · ${Number(t.waitingCount) || 0} in line)`;
+                if (isPrev) {
+                    opt.disabled = true;
+                    label = `${t.name} — Previously forwarded (cannot return)`;
+                } else if (isOut) {
+                    opt.disabled = true;
+                    label = `${t.name} — ${t.role} (Out of Office)`;
+                } else {
+                    eligibleCount++;
+                }
+                opt.textContent = label;
+                select.appendChild(opt);
+            });
+
+            if (eligibleCount === 0) {
+                customAlert("No other eligible personnel are currently online to receive this redirected request.", "Cannot Redirect", "warning");
+                selectedRequestIdForRedirect = null;
+                return;
+            }
+
+            document.getElementById('redirect-reason-input').value = '';
+            document.getElementById('redirect-request-modal').classList.remove('hidden');
+        }
+
+        function closeRedirectModal() {
+            document.getElementById('redirect-request-modal').classList.add('hidden');
+            selectedRequestIdForRedirect = null;
+        }
+
+        async function confirmRedirectRequest(event) {
+            event.preventDefault();
+            if (!selectedRequestIdForRedirect) return;
+            const targetPersonnelId = document.getElementById('redirect-target-select').value;
+            const reason = document.getElementById('redirect-reason-input').value.trim();
+
+            if (!targetPersonnelId) {
+                customAlert("Please choose a personnel to redirect this request to.", "Selection Required", "warning");
+                return;
+            }
+
+            try {
+                const { ok, status, data } = await window.NimoApi.request(
+                    `/api/personnel/requests/${encodeURIComponent(selectedRequestIdForRedirect)}/redirect`,
+                    {
+                        method: 'POST',
+                        body: { targetPersonnelId, reason }
+                    }
+                );
+                if (status === 401) {
+                    handleUnauthorized();
+                    return;
+                }
+                if (!ok) {
+                    customAlert(data?.message || "Could not redirect request.", "Redirect Blocked", "warning");
+                    closeRedirectModal();
+                    await refreshState();
+                    return;
+                }
+                const targetName = data?.redirectedTo?.name || 'selected personnel';
+                closeRedirectModal();
+                await refreshState();
+                customAlert(`Request redirected to ${targetName}. The student has been notified.`, "Redirected", "success");
             } catch {
                 customAlert("Connection error. Please try again.", "Network Error", "error");
             }
