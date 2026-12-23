@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hanapin Nimo - Administrator Suite (DNIHS)</title>
+    <link rel="stylesheet" href="style.css?v=2">
+    <script src="seed-data.js?v=2"></script>
+    <script src="ui-dialogs.js?v=2"></script>
+    <script src="cloud-sync.js?v=2"></script>
+</head>
+<body class="admin-page">
+    <div id="dashboard-content" class="admin-card">
+        <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #e2e8f0; padding-bottom: 0.75rem; margin-bottom: 1rem;">
+            <div>
+                <h1 style="font-size: 1.3rem; font-weight: 900; color: #0f172a;">🛡️ DNIHS System Administrator</h1>
+                <p style="font-size: 0.75rem; color: #16a34a; font-weight: 800;">Secure Management Mode • Dayap National Integrated High School</p>
+            </div>
+            <a href="index.html" class="logout-btn" style="text-decoration: none;">Exit Admin</a>
+        </div>
+
+        <!-- Navigation Tabs -->
+        <div class="tab-nav">
+            <button class="tab-btn active" id="tab-btn-students" onclick="switchAdminTab('students')">👨‍🎓 Student Management</button>
+            <button class="tab-btn" id="tab-btn-whitelist" onclick="switchAdminTab('whitelist')">📋 DepEd ID Whitelist</button>
+            <button class="tab-btn" id="tab-btn-personnel" onclick="switchAdminTab('personnel')">🏫 Personnel Accounts</button>
+        </div>
+
+        <!-- TAB 1: STUDENT ACCOUNTS & TROLL SUSPENSION -->
+        <div id="tab-content-students">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem;">
+                <span id="student-account-count" style="font-size: 0.78rem; font-weight: 800; color: #475569;">Registered Students: 0</span>
+                <button onclick="clearAllStudents()" class="logout-btn" style="padding: 0.35rem 0.65rem;">Clear All Students</button>
+            </div>
+            <div id="student-list-container" style="display: flex; flex-direction: column; gap: 0.5rem; max-height: 22rem; overflow-y: auto;"></div>
+        </div>
+
+        <!-- TAB 2: DEPED EMPLOYEE ID WHITELIST -->
+        <div id="tab-content-whitelist" class="hidden">
+            <div style="background: #e0f2fe; padding: 0.85rem; border-radius: 0.75rem; margin-bottom: 1rem; border: 1px solid #bae6fd;">
+                <h4 style="font-size: 0.82rem; font-weight: 800; color: #0369a1;">Authorize New DepEd Employee ID</h4>
+                <p style="font-size: 0.72rem; color: #0284c7; margin-top: 0.2rem;">Only authorized 7-digit IDs can register as school personnel.</p>
+                <form onsubmit="addWhitelistId(event)" style="display: flex; gap: 0.5rem; margin-top: 0.5rem; flex-wrap: wrap;">
+                    <input type="text" id="new-deped-id" placeholder="7-digit ID (e.g. 6439241)" required style="flex: 1; min-width: 140px; padding: 0.55rem; border-radius: 0.5rem; border: 1px solid #94a3b8; font-size: 0.8rem;">
+                    <input type="text" id="new-deped-name" placeholder="Teacher Name or Role" required style="flex: 1; min-width: 140px; padding: 0.55rem; border-radius: 0.5rem; border: 1px solid #94a3b8; font-size: 0.8rem;">
+                    <button type="submit" class="btn-request" style="width: auto; padding: 0.55rem 1rem;">Authorize ID</button>
+                </form>
+            </div>
+            <div id="whitelist-container" style="display: flex; flex-direction: column; gap: 0.4rem; max-height: 18rem; overflow-y: auto;"></div>
+        </div>
+
+        <!-- TAB 3: REGISTERED PERSONNEL PROFILES -->
+        <div id="tab-content-personnel" class="hidden">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem;">
+                <span id="personnel-account-count" style="font-size: 0.78rem; font-weight: 800; color: #475569;">Active Personnel: 0</span>
+                <button onclick="resetQueuesOnly()" class="ghost-btn" style="padding: 0.35rem 0.65rem; font-size: 0.75rem;">Reset All Queues</button>
+            </div>
+            <div id="personnel-list-container" style="display: flex; flex-direction: column; gap: 0.5rem; max-height: 22rem; overflow-y: auto;"></div>
+        </div>
+    </div>
+
+    <script>
+        if (localStorage.getItem('hanapin_nimo_admin_authenticated') !== 'true') {
+            window.location.href = 'index.html';
+        }
+
+        function switchAdminTab(tab) {
+            document.getElementById('tab-content-students').classList.add('hidden');
+            document.getElementById('tab-content-whitelist').classList.add('hidden');
+            document.getElementById('tab-content-personnel').classList.add('hidden');
+            
+            document.getElementById('tab-btn-students').classList.remove('active');
+            document.getElementById('tab-btn-whitelist').classList.remove('active');
+            document.getElementById('tab-btn-personnel').classList.remove('active');
+
+            if (tab === 'students') {
+                document.getElementById('tab-content-students').classList.remove('hidden');
+                document.getElementById('tab-btn-students').classList.add('active');
+                renderStudents();
+            } else if (tab === 'whitelist') {
+                document.getElementById('tab-content-whitelist').classList.remove('hidden');
+                document.getElementById('tab-btn-whitelist').classList.add('active');
+                renderWhitelist();
+            } else if (tab === 'personnel') {
+                document.getElementById('tab-content-personnel').classList.remove('hidden');
+                document.getElementById('tab-btn-personnel').classList.add('active');
+                renderPersonnel();
+            }
+        }
+
+        function renderStudents() {
+            const container = document.getElementById('student-list-container');
+            const countLabel = document.getElementById('student-account-count');
+            const suspendedList = JSON.parse(localStorage.getItem('nimo_suspended_students')) || [];
+            container.innerHTML = '';
+            let count = 0;
+
+            for (let i = 0; i < localStorage.length; i++) {
+                const key = localStorage.key(i);
+                if (key && key.startsWith('nimo_student_')) {
+                    count++;
+                    const lrn = key.replace('nimo_student_', '');
+                    const data = JSON.parse(localStorage.getItem(key));
+                    const isSuspended = suspendedList.includes(lrn);
+
+                    const card = document.createElement('div');
+                    card.style.cssText = "display: flex; justify-content: space-between; align-items: center; padding: 0.65rem 0.85rem; border-radius: 0.75rem; background: #f8fafc; border: 1px solid #e2e8f0; font-size: 0.78rem;";
+                    card.innerHTML = `
+                        <div>
+                            <span style="font-weight: 800; color: #ea580c;">LRN: ${lrn}</span>
+                            <span style="margin-left: 0.5rem; color: #64748b;">Password: <strong style="color: #0f172a;">${data.password}</strong></span>
+                            ${isSuspended ? `<span style="margin-left: 0.5rem; background: #fee2e2; color: #b91c1c; padding: 0.15rem 0.45rem; border-radius: 0.35rem; font-weight: 800; font-size: 0.65rem;">SUSPENDED</span>` : ''}
+                        </div>
+                        <div style="display: flex; gap: 0.4rem;">
+                            <button onclick="toggleSuspendStudent('${lrn}')" class="ghost-btn" style="padding: 0.35rem 0.6rem; font-size: 0.7rem;">
+                                ${isSuspended ? '✅ Unsuspend' : '🚫 Suspend'}
+                            </button>
+                            <button onclick="changePasswordModal('${key}')" class="ghost-btn" style="padding: 0.35rem 0.6rem; font-size: 0.7rem;">Reset Pass</button>
+                            <button onclick="deleteStudentModal('${key}')" class="logout-btn" style="padding: 0.35rem 0.6rem; font-size: 0.7rem;">Delete</button>
+                        </div>
+                    `;
+                    container.appendChild(card);
+                }
+            }
+            countLabel.textContent = `Registered Students: ${count}`;
+            if (count === 0) container.innerHTML = `<div style="text-align:center; padding: 2rem; color: #94a3b8; font-size: 0.8rem;">No student accounts registered yet.</div>`;
+        }
+
+        function toggleSuspendStudent(lrn) {
+            let suspended = JSON.parse(localStorage.getItem('nimo_suspended_students')) || [];
+            if (suspended.includes(lrn)) {
+                suspended = suspended.filter(id => id !== lrn);
+                customAlert(`Student LRN ${lrn} has been unsuspended.`, "Access Restored", "✅");
+            } else {
+                suspended.push(lrn);
+                customAlert(`Student LRN ${lrn} has been suspended from accessing Hanapin Nimo.`, "Student Suspended", "🚫");
+            }
+            localStorage.setItem('nimo_suspended_students', JSON.stringify(suspended));
+            renderStudents();
+        }
+
+        function changePasswordModal(key) {
+            customPrompt(
+                "Enter the new password for this account (minimum 4 characters):",
+                (newPass) => {
+                    if (newPass && newPass.length >= 4) {
+                        localStorage.setItem(key, JSON.stringify({ password: newPass }));
+                        customAlert("Password successfully updated!", "Updated", "✅");
+                        renderStudents();
+                        renderPersonnel();
+                    } else {
+                        customAlert("Password must be at least 4 characters.", "Error", "❌");
+                    }
+                },
+                "Reset Password",
+                "New Password"
+            );
+        }
+
+        function deleteStudentModal(key) {
+            customConfirm(
+                "Are you sure you want to permanently delete this student account?",
+                () => {
+                    localStorage.removeItem(key);
+                    renderStudents();
+                    customAlert("Student account deleted.", "Deleted", "🗑️");
+                },
+                "Delete Student Account",
+                "Yes, Delete",
+                "Cancel"
+            );
+        }
+
+        function clearAllStudents() {
+            customConfirm(
+                "Are you sure you want to delete ALL registered student accounts?",
+                () => {
+                    const keys = [];
+                    for (let i = 0; i < localStorage.length; i++) {
+                        const k = localStorage.key(i);
+                        if (k && k.startsWith('nimo_student_')) keys.push(k);
+                    }
+                    keys.forEach(k => localStorage.removeItem(k));
+                    renderStudents();
+                    customAlert("All student accounts have been cleared.", "Cleared", "✅");
+                },
+                "Clear All Students",
+                "Yes, Delete All",
+                "Cancel"
+            );
+        }
+
+        function renderWhitelist() {
+            const container = document.getElementById('whitelist-container');
+            const whitelist = JSON.parse(localStorage.getItem('nimo_deped_whitelist')) || [];
+            container.innerHTML = '';
+
+            whitelist.forEach((item, idx) => {
+                const card = document.createElement('div');
+                card.style.cssText = "display: flex; justify-content: space-between; align-items: center; padding: 0.55rem 0.85rem; border-radius: 0.65rem; background: #f8fafc; border: 1px solid #e2e8f0; font-size: 0.78rem;";
+                card.innerHTML = `
+                    <div>
+                        <strong style="color: #0284c7;">${item.id}</strong> — <span>${item.name}</span>
+                    </div>
+                    <button onclick="removeWhitelistId(${idx})" class="logout-btn" style="padding: 0.25rem 0.55rem; font-size: 0.68rem;">Remove</button>
+                `;
+                container.appendChild(card);
+            });
+        }
+
+        function addWhitelistId(event) {
+            event.preventDefault();
+            const id = document.getElementById('new-deped-id').value.trim();
+            const name = document.getElementById('new-deped-name').value.trim();
+
+            if (!/^\d{7}$/.test(id)) {
+                customAlert("DepEd ID must be exactly 7 numeric digits.", "Invalid Format", "❌");
+                return;
+            }
+
+            const whitelist = JSON.parse(localStorage.getItem('nimo_deped_whitelist')) || [];
+            if (whitelist.some(item => item.id === id)) {
+                customAlert("This DepEd ID is already on the authorized list.", "Already Exists", "⚠️");
+                return;
+            }
+
+            whitelist.push({ id, name, assigned: false });
+            localStorage.setItem('nimo_deped_whitelist', JSON.stringify(whitelist));
+            document.getElementById('new-deped-id').value = '';
+            document.getElementById('new-deped-name').value = '';
+            customAlert("DepEd ID authorized successfully!", "Success", "✅");
+            renderWhitelist();
+        }
+
+        function removeWhitelistId(index) {
+            customConfirm(
+                "Revoke authorization for this DepEd ID?",
+                () => {
+                    const whitelist = JSON.parse(localStorage.getItem('nimo_deped_whitelist')) || [];
+                    whitelist.splice(index, 1);
+                    localStorage.setItem('nimo_deped_whitelist', JSON.stringify(whitelist));
+                    renderWhitelist();
+                    customAlert("DepEd ID revoked.", "Removed", "🗑️");
+                },
+                "Revoke DepEd ID"
+            );
+        }
+
+        function renderPersonnel() {
+            const container = document.getElementById('personnel-list-container');
+            const countLabel = document.getElementById('personnel-account-count');
+            const directory = JSON.parse(localStorage.getItem('nimo_personnel_directory')) || [];
+            countLabel.textContent = `Active Personnel: ${directory.length}`;
+            container.innerHTML = '';
+
+            if (directory.length === 0) {
+                container.innerHTML = `<div style="text-align:center; padding: 2rem; color: #94a3b8; font-size: 0.8rem;">No personnel have created profiles yet.</div>`;
+                return;
+            }
+
+            directory.forEach(p => {
+                const passData = JSON.parse(localStorage.getItem(`nimo_personnel_${p.id}`)) || { password: "None" };
+                const card = document.createElement('div');
+                card.style.cssText = "display: flex; justify-content: space-between; align-items: center; padding: 0.65rem 0.85rem; border-radius: 0.75rem; background: #f8fafc; border: 1px solid #e2e8f0; font-size: 0.78rem;";
+                card.innerHTML = `
+                    <div>
+                        <strong style="color: #0f172a;">${p.name}</strong> (${p.role})<br>
+                        <span style="color: #64748b;">ID: ${p.id} | Office: ${p.office} | Pass: <strong>${passData.password}</strong></span>
+                    </div>
+                    <div style="display: flex; gap: 0.4rem;">
+                        <button onclick="changePasswordModal('nimo_personnel_${p.id}')" class="ghost-btn" style="padding: 0.35rem 0.6rem; font-size: 0.7rem;">Change Pass</button>
+                        <button onclick="deletePersonnelAccountModal('${p.id}')" class="logout-btn" style="padding: 0.35rem 0.6rem; font-size: 0.7rem;">Delete</button>
+                    </div>
+                `;
+                container.appendChild(card);
+            });
+        }
+
+        function deletePersonnelAccountModal(id) {
+            customConfirm(
+                "Delete this personnel's account, profile, and queue?",
+                () => {
+                    localStorage.removeItem(`nimo_personnel_${id}`);
+                    const directory = JSON.parse(localStorage.getItem('nimo_personnel_directory')) || [];
+                    const updated = directory.filter(p => p.id !== id);
+                    localStorage.setItem('nimo_personnel_directory', JSON.stringify(updated));
+                    renderPersonnel();
+                    customAlert("Personnel account removed.", "Deleted", "🗑️");
+                },
+                "Delete Personnel"
+            );
+        }
+
+        function resetQueuesOnly() {
+            customConfirm(
+                "Clear all active queues and pending requests across all personnel?",
+                () => {
+                    const directory = JSON.parse(localStorage.getItem('nimo_personnel_directory')) || [];
+                    directory.forEach(p => { p.activeQueue = []; p.servingTicket = null; });
+                    localStorage.setItem('nimo_personnel_directory', JSON.stringify(directory));
+                    localStorage.setItem('nimo_requests', JSON.stringify([]));
+                    customAlert("All active queues have been cleared.", "Queues Reset", "✅");
+                    renderPersonnel();
+                },
+                "Reset Queues"
+            );
+        }
+
+        switchAdminTab('students');
+    </script>
+</body>
+</html>

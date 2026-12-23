@@ -1,0 +1,592 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hanapin Nimo - Personnel Dashboard (DNIHS)</title>
+    <link rel="stylesheet" href="style.css?v=4">
+    <script src="seed-data.js?v=4"></script>
+    <script src="ui-dialogs.js?v=4"></script>
+    <script src="cloud-sync.js?v=4"></script>
+</head>
+<body>
+    <header class="app-navbar">
+        <div class="brand-container">
+            <div class="dual-logo-box">
+                <!-- Official DNIHS School Logo -->
+                <img src="school-logo.png" alt="DNIHS Logo" class="school-nav-logo" onerror="handleSchoolLogoError(this)">
+                <!-- Hanapin Nimo Mascot -->
+                <img src="logo.png" alt="Hanapin Nimo Logo" class="nav-logo" onerror="handleLogoError(this)">
+            </div>
+            <div class="brand-text">
+                <h2>Hanapin Nimo</h2>
+                <p>Dayap National Integrated High School</p>
+            </div>
+        </div>
+        <div class="nav-actions">
+            <span id="personnel-title-tag" class="user-tag">DepEd ID: Loading...</span>
+            <button onclick="openProfileEditModal()" class="ghost-btn" style="padding: 0.4rem 0.75rem; font-size: 0.75rem; font-weight: 700; border-radius: 0.6rem;">⚙️ Profile & Photo</button>
+            <button onclick="logout()" class="logout-btn">Log Out</button>
+        </div>
+    </header>
+
+    <main class="dashboard-container">
+        <!-- Quick Availability & Location Updater -->
+        <section class="hero-banner">
+            <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 0.75rem;">
+                <div style="display: flex; align-items: center; gap: 0.85rem;">
+                    <div class="personnel-avatar-wrap" style="width: 4rem; height: 4rem;">
+                        <img id="my-profile-badge-photo" src="" class="personnel-avatar-img" onerror="this.src='data:image/svg+xml;utf8,<svg xmlns=\'http://www.w3.org/2000/svg\' viewBox=\'0 0 100 100\'><circle cx=\'50\' cy=\'50\' r=\'50\' fill=\'%230284c7\'/><text x=\'50\' y=\'65\' font-size=\'45\' text-anchor=\'middle\' fill=\'white\'>👤</text></svg>'">
+                    </div>
+                    <div>
+                        <h2 id="welcome-name">Update Availability & Location</h2>
+                        <p>Keep your status updated so DNIHS students know where to approach you.</p>
+                    </div>
+                </div>
+                <span id="current-badge-indicator" class="status-badge status-available">Available</span>
+            </div>
+            
+            <form onsubmit="saveStatusUpdate(event)" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)) 120px; gap: 0.75rem; margin-top: 1.25rem; align-items: end;">
+                <div>
+                    <label style="font-size: 0.75rem; font-weight: 800; color: #475569; display: block; margin-bottom: 0.25rem;">My Status</label>
+                    <select id="status-select" style="width: 100%; padding: 0.75rem; border-radius: 0.75rem; border: 2px solid #bae6fd; font-size: 0.85rem;">
+                        <option value="Available">Available (Accepting Requests)</option>
+                        <option value="Busy">Busy (In Class / In Consultation)</option>
+                        <option value="Out of Office">Out of Office</option>
+                    </select>
+                </div>
+                <div>
+                    <label style="font-size: 0.75rem; font-weight: 800; color: #475569; display: block; margin-bottom: 0.25rem;">Current Desk / Floor Location</label>
+                    <input type="text" id="location-input" placeholder="e.g. Table 4, Faculty Room A" required style="width: 100%; padding: 0.75rem; border-radius: 0.75rem; border: 2px solid #bae6fd; font-size: 0.85rem;">
+                </div>
+                <button type="submit" class="btn-request" style="height: 46px; padding: 0;">Save Status</button>
+            </form>
+        </section>
+
+        <!-- Requests & Virtual Queue Panels -->
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 1.5rem;">
+            <!-- Incoming Requests Panel -->
+            <section class="card">
+                <div style="display: flex; justify-content: space-between; align-items: center;">
+                    <h3 style="font-size: 1.1rem; font-weight: 900;">📥 Incoming Student Requests</h3>
+                    <span id="pending-count-badge" class="status-badge status-busy">0 Pending</span>
+                </div>
+                <p style="font-size: 0.75rem; color: var(--text-muted);">Unattended requests auto-expire after 5 minutes.</p>
+                <div id="requests-list-container" style="display: flex; flex-direction: column; gap: 0.75rem; margin-top: 0.75rem; max-height: 25rem; overflow-y: auto;"></div>
+            </section>
+
+            <!-- Virtual Queue Management Panel -->
+            <section class="card">
+                <div style="display: flex; justify-content: space-between; align-items: center;">
+                    <h3 style="font-size: 1.1rem; font-weight: 900;">👥 Virtual Queue Management</h3>
+                    <span id="queue-length-badge" class="status-badge status-available">0 in Line</span>
+                </div>
+
+                <div style="background: #e0f2fe; padding: 1.25rem; border-radius: 1rem; margin-top: 0.5rem; border: 1px solid #bae6fd;">
+                    <span style="font-size: 0.75rem; font-weight: 800; color: #0284c7; text-transform: uppercase;">Now Serving</span>
+                    <div style="font-size: 2.2rem; font-weight: 900; color: #0369a1;" id="now-serving-display">None</div>
+                    <div id="serving-details" style="font-size: 0.8rem; color: #334155;">No student currently being served.</div>
+                    
+                    <div style="display: flex; gap: 0.5rem; margin-top: 0.75rem; flex-wrap: wrap;">
+                        <button onclick="callNextStudent()" class="btn-request" style="padding: 0.65rem; flex: 1;">🔔 Call Next in Line</button>
+                        <button onclick="finishCurrentStudent()" class="btn-secondary" style="padding: 0.65rem; flex: 1;">✅ Mark Complete</button>
+                    </div>
+                </div>
+
+                <div style="margin-top: 1rem;">
+                    <h4 style="font-size: 0.85rem; font-weight: 800;">Students Waiting</h4>
+                    <table class="queue-table">
+                        <thead>
+                            <tr>
+                                <th># Ticket</th>
+                                <th>Student LRN</th>
+                                <th>Concern</th>
+                            </tr>
+                        </thead>
+                        <tbody id="waiting-table-body"></tbody>
+                    </table>
+                </div>
+            </section>
+        </div>
+    </main>
+
+    <!-- ACCEPT REQUEST: DESTINATION LOCATION MODAL -->
+    <div id="accept-location-modal" class="modal-overlay hidden">
+        <div class="modal-content">
+            <h3 class="modal-title">📍 Where Should Student Meet You?</h3>
+            <p style="font-size: 0.8rem; color: var(--text-muted); margin-top: 0.25rem;">
+                Choose where the student should proceed when called.
+            </p>
+            <form onsubmit="confirmAcceptWithLocation(event)" class="modal-form">
+                <div>
+                    <label style="font-size: 0.75rem; font-weight: 800; color: #475569;">Destination Location</label>
+                    <select id="meeting-place-choice" onchange="toggleCustomMeetingField()" style="margin-top: 0.35rem;">
+                        <option value="office">My Official Office</option>
+                        <option value="current">My Current Desk / Reported Location</option>
+                        <option value="custom">Enter Specific / Custom Location</option>
+                    </select>
+                </div>
+                <div id="custom-meeting-container" class="hidden">
+                    <label style="font-size: 0.75rem; font-weight: 800; color: #475569;">Specify Custom Location</label>
+                    <input type="text" id="custom-meeting-input" placeholder="e.g. Library Discussion Table 2, Bench outside SHS Bldg">
+                </div>
+                <div class="modal-actions" style="margin-top: 1rem;">
+                    <button type="button" onclick="closeAcceptModal()" class="btn-secondary">Cancel</button>
+                    <button type="submit" class="btn-request" style="flex: 1;">Accept & Add to Queue</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- PROFILE SETUP & PHOTO UPLOAD MODAL -->
+    <div id="profile-setup-modal" class="modal-overlay hidden">
+        <div class="modal-content" style="max-width: 29rem;">
+            <h3 class="modal-title" id="modal-heading">👋 Personnel Profile & Photo</h3>
+            <p style="font-size: 0.8rem; color: var(--text-muted); margin-top: 0.25rem;">
+                Upload a photo and details so students recognize you in the directory.
+            </p>
+            <form onsubmit="handleSavePersonnelProfile(event)" class="modal-form" style="margin-top: 0.75rem;">
+                <!-- Square Photo Uploader -->
+                <div>
+                    <label style="font-size: 0.75rem; font-weight: 800; color: #475569;">Profile Photo (Max 1.5MB • PNG / JPG)</label>
+                    <div class="photo-uploader-box">
+                        <img id="photo-crop-preview" class="photo-preview-circle" src="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='50' cy='50' r='50' fill='%23bae6fd'/><text x='50' y='65' font-size='45' text-anchor='middle' fill='%230284c7'>👤</text></svg>">
+                        <div style="flex: 1;">
+                            <input type="file" id="photo-file-input" accept="image/png, image/jpeg, image/jpg" onchange="processProfilePhoto(event)" style="font-size: 0.75rem;">
+                            <p style="font-size: 0.68rem; color: #64748b; margin-top: 0.35rem;">Auto-cropped to a square so your face appears clearly.</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div>
+                    <label style="font-size: 0.75rem; font-weight: 800; color: #475569;">Full Name (with Title)</label>
+                    <input type="text" id="prof-name" placeholder="e.g. Mr. Juan Dela Cruz, LPT" required>
+                </div>
+                <div>
+                    <label style="font-size: 0.75rem; font-weight: 800; color: #475569;">Role / Position in DNIHS</label>
+                    <input type="text" id="prof-role" placeholder="e.g. Grade 12 Adviser, Registrar, Librarian" required>
+                </div>
+                <div>
+                    <label style="font-size: 0.75rem; font-weight: 800; color: #475569;">Assigned Room / Department Office</label>
+                    <input type="text" id="prof-office" placeholder="e.g. Senior High Faculty Room (SHS Bldg 3F)" required>
+                </div>
+                <div>
+                    <label style="font-size: 0.75rem; font-weight: 800; color: #475569;">Desk or Default Station</label>
+                    <input type="text" id="prof-location" placeholder="e.g. Table 5, Window 1" required>
+                </div>
+                <div>
+                    <label style="font-size: 0.75rem; font-weight: 800; color: #475569;">Services Handled (Separate with commas)</label>
+                    <input type="text" id="prof-services" placeholder="e.g. Grade Inquiries, Form 137, Signing Clearance" required>
+                </div>
+                <div class="modal-actions" style="margin-top: 1rem;">
+                    <button type="button" id="prof-cancel-btn" onclick="closeProfileModal()" class="btn-secondary hidden">Cancel</button>
+                    <button type="submit" class="btn-request" style="flex: 1;">Save Profile & Photo</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        const activeUser = JSON.parse(sessionStorage.getItem('nimo_active_user'));
+        if (!activeUser || activeUser.role !== 'personnel') {
+            window.location.href = 'index.html';
+        }
+
+        let myProfile = null;
+        let selectedRequestIdForAccept = null;
+        let processedPhotoBase64 = ""; // Holds the square cropped photo
+
+        function handleSchoolLogoError(img) {
+            img.onerror = null;
+            img.src = "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='50' cy='50' r='48' fill='%231e3a8a' stroke='%23f59e0b' stroke-width='4'/><text x='50' y='58' font-size='22' font-weight='bold' text-anchor='middle' fill='%23ffffff'>DNIHS</text></svg>";
+        }
+
+        function logout() {
+            sessionStorage.removeItem('nimo_active_user');
+            window.location.href = 'index.html';
+        }
+
+        // AUTO-SQUARE CROP & SIZE LIMIT (1.5MB)
+        function processProfilePhoto(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            // Check file format
+            const validTypes = ['image/jpeg', 'image/png', 'image/jpg'];
+            if (!validTypes.includes(file.type)) {
+                customAlert("Please upload an image in PNG or JPG format.", "Invalid Format", "❌");
+                event.target.value = "";
+                return;
+            }
+
+            // Check size: Max 1.5MB (1,572,864 bytes)
+            if (file.size > 1.5 * 1024 * 1024) {
+                customAlert("File size too large! Please choose a photo under 1.5MB.", "File Size Limit", "⚠️");
+                event.target.value = "";
+                return;
+            }
+
+            const reader = new FileReader();
+            reader.onload = function (e) {
+                const img = new Image();
+                img.onload = function () {
+                    // Create square 250x250 canvas
+                    const canvas = document.createElement('canvas');
+                    const ctx = canvas.getContext('2d');
+                    canvas.width = 250;
+                    canvas.height = 250;
+
+                    // Calculate center square crop
+                    const minDim = Math.min(img.width, img.height);
+                    const sx = (img.width - minDim) / 2;
+                    const sy = (img.height - minDim) / 2;
+
+                    ctx.drawImage(img, sx, sy, minDim, minDim, 0, 0, 250, 250);
+
+                    // Compress to lightweight JPEG base64 (approx 20-30KB)
+                    processedPhotoBase64 = canvas.toDataURL('image/jpeg', 0.85);
+                    document.getElementById('photo-crop-preview').src = processedPhotoBase64;
+                };
+                img.src = e.target.result;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function loadMyProfile() {
+            const directory = JSON.parse(localStorage.getItem('nimo_personnel_directory')) || [];
+            myProfile = directory.find(p => p.id === activeUser.id);
+
+            if (!myProfile || !myProfile.name) {
+                openFirstTimeSetupModal();
+                return;
+            }
+
+            document.getElementById('profile-setup-modal').classList.add('hidden');
+            document.getElementById('personnel-title-tag').textContent = `ID: ${activeUser.id} • ${myProfile.name}`;
+            document.getElementById('welcome-name').textContent = `Welcome, ${myProfile.name}`;
+            document.getElementById('status-select').value = myProfile.status || 'Available';
+            document.getElementById('location-input').value = myProfile.currentLocation || '';
+
+            if (myProfile.photo) {
+                document.getElementById('my-profile-badge-photo').src = myProfile.photo;
+            }
+
+            const badge = document.getElementById('current-badge-indicator');
+            badge.textContent = myProfile.status;
+            badge.className = `status-badge ${myProfile.status === 'Available' ? 'status-available' : myProfile.status === 'Busy' ? 'status-busy' : 'status-out'}`;
+
+            cleanExpiredRequests();
+            renderIncomingRequests();
+            renderQueue();
+        }
+
+        function cleanExpiredRequests() {
+            const requests = JSON.parse(localStorage.getItem('nimo_requests')) || [];
+            const now = Date.now();
+            let changed = false;
+
+            requests.forEach(r => {
+                if (r.status === 'pending' && r.timestamp && (now - r.timestamp > 300000)) {
+                    r.status = 'expired';
+                    changed = true;
+                }
+            });
+
+            if (changed) {
+                localStorage.setItem('nimo_requests', JSON.stringify(requests));
+            }
+        }
+
+        function openFirstTimeSetupModal() {
+            document.getElementById('modal-heading').textContent = "👋 Welcome! Complete Your DNIHS Profile";
+            document.getElementById('prof-cancel-btn').classList.add('hidden');
+            document.getElementById('profile-setup-modal').classList.remove('hidden');
+        }
+
+        function openProfileEditModal() {
+            if (myProfile) {
+                document.getElementById('prof-name').value = myProfile.name || '';
+                document.getElementById('prof-role').value = myProfile.role || '';
+                document.getElementById('prof-office').value = myProfile.office || '';
+                document.getElementById('prof-location').value = myProfile.currentLocation || '';
+                document.getElementById('prof-services').value = Array.isArray(myProfile.services) ? myProfile.services.join(', ') : '';
+                if (myProfile.photo) {
+                    processedPhotoBase64 = myProfile.photo;
+                    document.getElementById('photo-crop-preview').src = myProfile.photo;
+                }
+            }
+            document.getElementById('modal-heading').textContent = "⚙️ Edit Profile & Photo";
+            document.getElementById('prof-cancel-btn').classList.remove('hidden');
+            document.getElementById('profile-setup-modal').classList.remove('hidden');
+        }
+
+        function closeProfileModal() {
+            document.getElementById('profile-setup-modal').classList.add('hidden');
+        }
+
+        async function handleSavePersonnelProfile(event) {
+            event.preventDefault();
+            const name = document.getElementById('prof-name').value.trim();
+            const role = document.getElementById('prof-role').value.trim();
+            const office = document.getElementById('prof-office').value.trim();
+            const location = document.getElementById('prof-location').value.trim();
+            const rawServices = document.getElementById('prof-services').value.trim();
+
+            const servicesArray = rawServices.split(',').map(s => s.trim()).filter(s => s.length > 0);
+            if (servicesArray.length === 0) {
+                customAlert("Please write at least one service you provide.", "Service Required", "⚠️");
+                return;
+            }
+
+            const directory = JSON.parse(localStorage.getItem('nimo_personnel_directory')) || [];
+            const index = directory.findIndex(p => p.id === activeUser.id);
+
+            const updatedData = {
+                id: activeUser.id,
+                name: name,
+                role: role,
+                office: office,
+                currentLocation: location,
+                status: myProfile ? (myProfile.status || 'Available') : 'Available',
+                photo: processedPhotoBase64 || (myProfile ? myProfile.photo : ""),
+                services: servicesArray,
+                activeQueue: myProfile && myProfile.activeQueue ? myProfile.activeQueue : [],
+                servingTicket: myProfile && myProfile.servingTicket ? myProfile.servingTicket : null
+            };
+
+            if (index !== -1) {
+                directory[index] = updatedData;
+            } else {
+                directory.push(updatedData);
+            }
+
+            localStorage.setItem('nimo_personnel_directory', JSON.stringify(directory));
+            if (window.CloudSync) await window.CloudSync.pushNow();
+
+            document.getElementById('profile-setup-modal').classList.add('hidden');
+            customAlert("Profile and photo saved successfully!", "Saved", "✅");
+            loadMyProfile();
+        }
+
+        async function saveStatusUpdate(event) {
+            event.preventDefault();
+            const status = document.getElementById('status-select').value;
+            const location = document.getElementById('location-input').value;
+
+            const directory = JSON.parse(localStorage.getItem('nimo_personnel_directory')) || [];
+            const index = directory.findIndex(p => p.id === activeUser.id);
+            if (index !== -1) {
+                directory[index].status = status;
+                directory[index].currentLocation = location;
+                localStorage.setItem('nimo_personnel_directory', JSON.stringify(directory));
+                if (window.CloudSync) await window.CloudSync.pushNow();
+                customAlert("Status and location updated!", "Updated", "✅");
+                loadMyProfile();
+            }
+        }
+
+        function renderIncomingRequests() {
+            const requests = JSON.parse(localStorage.getItem('nimo_requests')) || [];
+            const myRequests = requests.filter(r => r.personnelId === activeUser.id && r.status === 'pending');
+            const container = document.getElementById('requests-list-container');
+            const badge = document.getElementById('pending-count-badge');
+            badge.textContent = `${myRequests.length} Pending`;
+            container.innerHTML = '';
+
+            if (myRequests.length === 0) {
+                container.innerHTML = `<div style="text-align: center; padding: 2rem; color: #94a3b8; font-size: 0.8rem;">No pending consultation requests.</div>`;
+                return;
+            }
+
+            myRequests.forEach(req => {
+                const item = document.createElement('div');
+                item.style.border = '1px solid #e2e8f0';
+                item.style.padding = '0.75rem';
+                item.style.borderRadius = '0.75rem';
+                item.style.background = '#f8fafc';
+
+                item.innerHTML = `
+                    <div style="font-weight: 800; font-size: 0.85rem; color: #0f172a;">Student LRN: ${req.studentId}</div>
+                    <div style="font-size: 0.75rem; color: #ea580c; font-weight: 700;">Concern: ${req.service}</div>
+                    <div style="font-size: 0.75rem; color: #64748b; margin-top: 0.2rem;">Note: "${req.note}"</div>
+                    <div style="font-size: 0.68rem; color: #94a3b8; margin-top: 0.2rem;">Requested at: ${req.createdAt}</div>
+                    <div style="display: flex; gap: 0.5rem; margin-top: 0.5rem;">
+                        <button onclick="promptAcceptModal('${req.requestId}')" class="btn-request" style="padding: 0.4rem; font-size: 0.75rem;">Accept & Choose Location</button>
+                        <button onclick="declineRequest('${req.requestId}')" class="logout-btn" style="padding: 0.4rem; font-size: 0.75rem;">Decline</button>
+                    </div>
+                `;
+                container.appendChild(item);
+            });
+        }
+
+        function promptAcceptModal(requestId) {
+            selectedRequestIdForAccept = requestId;
+            document.getElementById('meeting-place-choice').value = 'office';
+            document.getElementById('custom-meeting-container').classList.add('hidden');
+            document.getElementById('custom-meeting-input').value = '';
+            document.getElementById('accept-location-modal').classList.remove('hidden');
+        }
+
+        function toggleCustomMeetingField() {
+            const val = document.getElementById('meeting-place-choice').value;
+            const customBox = document.getElementById('custom-meeting-container');
+            if (val === 'custom') {
+                customBox.classList.remove('hidden');
+            } else {
+                customBox.classList.add('hidden');
+            }
+        }
+
+        function closeAcceptModal() {
+            document.getElementById('accept-location-modal').classList.add('hidden');
+            selectedRequestIdForAccept = null;
+        }
+
+        async function confirmAcceptWithLocation(event) {
+            event.preventDefault();
+            if (!selectedRequestIdForAccept) return;
+
+            const choice = document.getElementById('meeting-place-choice').value;
+            let finalLocation = myProfile.office;
+
+            if (choice === 'current') {
+                finalLocation = myProfile.currentLocation || myProfile.office;
+            } else if (choice === 'custom') {
+                const customText = document.getElementById('custom-meeting-input').value.trim();
+                finalLocation = customText || myProfile.office;
+            }
+
+            const requests = JSON.parse(localStorage.getItem('nimo_requests')) || [];
+            const req = requests.find(r => r.requestId === selectedRequestIdForAccept);
+            if (!req) return;
+
+            req.status = 'accepted';
+            req.meetingLocation = finalLocation;
+            localStorage.setItem('nimo_requests', JSON.stringify(requests));
+
+            const directory = JSON.parse(localStorage.getItem('nimo_personnel_directory')) || [];
+            const pIndex = directory.findIndex(p => p.id === activeUser.id);
+            if (pIndex !== -1) {
+                if (!Array.isArray(directory[pIndex].activeQueue)) directory[pIndex].activeQueue = [];
+
+                const nextTicketNum = directory[pIndex].activeQueue.length > 0 
+                    ? Math.max(...directory[pIndex].activeQueue.map(q => q.ticketNumber)) + 1 
+                    : 1;
+
+                directory[pIndex].activeQueue.push({
+                    ticketNumber: nextTicketNum,
+                    studentId: req.studentId,
+                    service: req.service,
+                    meetingLocation: finalLocation
+                });
+
+                localStorage.setItem('nimo_personnel_directory', JSON.stringify(directory));
+            }
+
+            // Push immediately to InfinityFree
+            if (window.CloudSync) await window.CloudSync.pushNow();
+
+            closeAcceptModal();
+            loadMyProfile();
+        }
+
+        async function declineRequest(requestId) {
+            const requests = JSON.parse(localStorage.getItem('nimo_requests')) || [];
+            const req = requests.find(r => r.requestId === requestId);
+            if (req) {
+                req.status = 'declined';
+                localStorage.setItem('nimo_requests', JSON.stringify(requests));
+                if (window.CloudSync) await window.CloudSync.pushNow();
+            }
+            loadMyProfile();
+        }
+
+        function renderQueue() {
+            const directory = JSON.parse(localStorage.getItem('nimo_personnel_directory')) || [];
+            myProfile = directory.find(p => p.id === activeUser.id);
+            const queue = myProfile.activeQueue || [];
+
+            document.getElementById('queue-length-badge').textContent = `${queue.length} in Line`;
+            document.getElementById('now-serving-display').textContent = myProfile.servingTicket ? `#${myProfile.servingTicket}` : 'None';
+
+            const activeTicketData = queue.find(q => q.ticketNumber === myProfile.servingTicket);
+            if (activeTicketData) {
+                document.getElementById('serving-details').textContent = `Serving Student ${activeTicketData.studentId} (${activeTicketData.service}) @ ${activeTicketData.meetingLocation || myProfile.office}`;
+            } else {
+                document.getElementById('serving-details').textContent = 'No student currently being served.';
+            }
+
+            const tbody = document.getElementById('waiting-table-body');
+            tbody.innerHTML = '';
+            if (queue.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="3" style="text-align:center; color:#94a3b8; font-size: 0.75rem;">No students in line.</td></tr>`;
+                return;
+            }
+
+            queue.forEach(t => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td style="font-weight: 800; color: #ea580c;">#${t.ticketNumber}</td>
+                    <td>${t.studentId}</td>
+                    <td>${t.service}</td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        async function callNextStudent() {
+            const directory = JSON.parse(localStorage.getItem('nimo_personnel_directory')) || [];
+            const pIndex = directory.findIndex(p => p.id === activeUser.id);
+            const queue = directory[pIndex].activeQueue || [];
+
+            if (queue.length === 0) {
+                customAlert("Queue is currently empty.", "Empty Queue", "ℹ️");
+                return;
+            }
+
+            if (!directory[pIndex].servingTicket) {
+                directory[pIndex].servingTicket = queue[0].ticketNumber;
+            } else {
+                const currentIndex = queue.findIndex(t => t.ticketNumber === directory[pIndex].servingTicket);
+                if (currentIndex !== -1 && currentIndex + 1 < queue.length) {
+                    directory[pIndex].servingTicket = queue[currentIndex + 1].ticketNumber;
+                } else {
+                    customAlert("This is already the last student in the waiting queue.", "End of Queue", "ℹ️");
+                    return;
+                }
+            }
+
+            localStorage.setItem('nimo_personnel_directory', JSON.stringify(directory));
+            if (window.CloudSync) await window.CloudSync.pushNow();
+            loadMyProfile();
+        }
+
+        async function finishCurrentStudent() {
+            const directory = JSON.parse(localStorage.getItem('nimo_personnel_directory')) || [];
+            const pIndex = directory.findIndex(p => p.id === activeUser.id);
+            const currentTicket = directory[pIndex].servingTicket;
+
+            if (!currentTicket) {
+                customAlert("No ticket is currently being served.", "None Serving", "⚠️");
+                return;
+            }
+
+            directory[pIndex].activeQueue = directory[pIndex].activeQueue.filter(t => t.ticketNumber !== currentTicket);
+            directory[pIndex].servingTicket = null;
+            localStorage.setItem('nimo_personnel_directory', JSON.stringify(directory));
+            if (window.CloudSync) await window.CloudSync.pushNow();
+            loadMyProfile();
+            customAlert("Student consultation marked as complete!", "Completed", "✅");
+        }
+
+        loadMyProfile();
+        setInterval(() => {
+            if (myProfile && myProfile.name) {
+                cleanExpiredRequests();
+                renderIncomingRequests();
+                renderQueue();
+            }
+        }, 1500);
+    </script>
+</body>
+</html>
