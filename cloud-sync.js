@@ -1,6 +1,7 @@
 /* =========================================================
    HANAPIN NIMO: AUTHENTICATED API & RECOVERY ENGINE (cloud-sync.js)
    Dayap National Integrated High School (DNIHS)
+   Works identically on InfinityFree (PHP api.php) and Node.js.
    ========================================================= */
 
 (function () {
@@ -23,6 +24,22 @@
         // Ignore storage errors
     }
 
+    // Map '/api/foo/bar?x=1' -> 'api.php?route=foo/bar&x=1'
+    function toApiUrl(url, methodOverride) {
+        if (typeof url === 'string' && url.startsWith('/api/')) {
+            const qIndex = url.indexOf('?');
+            const pathPart = qIndex !== -1 ? url.slice(5, qIndex) : url.slice(5);
+            const existingQuery = qIndex !== -1 ? url.slice(qIndex + 1) : '';
+            const params = new URLSearchParams(existingQuery);
+            params.set('route', pathPart);
+            if (methodOverride) {
+                params.set('_method', methodOverride);
+            }
+            return 'api.php?' + params.toString();
+        }
+        return url;
+    }
+
     // Track browser offline -> online transitions for reliability recovery logs
     let offlineSince = null;
 
@@ -33,7 +50,12 @@
     });
 
     async function apiRequest(url, options = {}) {
-        const method = (options.method || 'GET').toUpperCase();
+        const origMethod = (options.method || 'GET').toUpperCase();
+        // Use POST + _method override for PUT/DELETE so shared hosts (InfinityFree) never block them
+        const sendOverride = (origMethod === 'PUT' || origMethod === 'DELETE' || origMethod === 'PATCH');
+        const fetchMethod = sendOverride ? 'POST' : origMethod;
+        const targetUrl = toApiUrl(url, sendOverride ? origMethod : null);
+
         const headers = Object.assign(
             {
                 'X-Requested-With': 'HanapinNimo'
@@ -47,8 +69,8 @@
             body = JSON.stringify(body);
         }
 
-        const res = await fetch(url, {
-            method,
+        const res = await fetch(targetUrl, {
+            method: fetchMethod,
             headers,
             body,
             credentials: 'same-origin',
@@ -63,6 +85,11 @@
             } catch {
                 data = null;
             }
+        } else if (!res.ok && !contentType.includes('text/csv')) {
+            data = {
+                status: 'error',
+                message: `Server returned an unexpected response (HTTP ${res.status}). Make sure api.php is uploaded.`
+            };
         }
 
         return { ok: res.ok, status: res.status, data, res };

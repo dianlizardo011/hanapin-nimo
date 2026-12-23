@@ -494,13 +494,41 @@ app.disable('x-powered-by');
 app.set('trust proxy', 1);
 app.use(express.json({ limit: '4mb' }));
 
+// Bridge unified api.php?route=... calls to Express /api/... routes
+// so the exact same frontend works identically on InfinityFree (PHP) and Node.js.
+app.use((req, res, next) => {
+  if (req.path === '/api.php' && typeof req.query.route === 'string' && req.query.route.trim() !== '') {
+    const cleanRoute = req.query.route.trim().replace(/^\/+/, '');
+    if (cleanRoute.includes('..') || cleanRoute.includes('\\')) {
+      return res.status(400).json({ status: 'error', message: 'Invalid API route.' });
+    }
+    const override = String(req.query._method || req.headers['x-http-method-override'] || '').toUpperCase();
+    if (['PUT', 'DELETE', 'PATCH'].includes(override)) {
+      req.method = override;
+    }
+    const params = new URLSearchParams();
+    for (const [key, val] of Object.entries(req.query)) {
+      if (key === 'route' || key === '_method') continue;
+      if (Array.isArray(val)) {
+        val.forEach(v => params.append(key, String(v)));
+      } else if (val !== undefined) {
+        params.append(key, String(val));
+      }
+    }
+    const qs = params.toString();
+    req.url = `/api/${cleanRoute}${qs ? `?${qs}` : ''}`;
+  }
+  next();
+});
+
 // Track API HTTP error responses (never logs request bodies, passwords, or cookies)
 app.use('/api', (req, res, next) => {
   res.setHeader('Cache-Control', 'no-store');
   res.on('finish', () => {
     if (res.statusCode >= 400 && !req.path.startsWith('/admin/logs')) {
       const actor = req.session?.role || getSession(req)?.role || 'anonymous';
-      recordLog('error', res.statusCode >= 500 ? 'error' : 'warn', actor, `HTTP ${res.statusCode} on ${req.method} ${req.originalUrl.split('?')[0]}`, String(res.statusCode));
+      const loggedPath = `${req.baseUrl || '/api'}${req.path || ''}`.split('?')[0];
+      recordLog('error', res.statusCode >= 500 ? 'error' : 'warn', actor, `HTTP ${res.statusCode} on ${req.method} ${loggedPath}`, String(res.statusCode));
     }
   });
   next();

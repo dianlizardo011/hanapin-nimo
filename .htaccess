@@ -1,0 +1,14 @@
+# Hanapin Nimo — Apache Security Rules for InfinityFree
+# Blocks direct web access to database, backup, logs, secrets, and Node files.
+
+<FilesMatch "^(nimo_cloud_db\.json|nimo_cloud_db\.bak\.json|nimo_system_logs\.json|\.nimo_secret|server\.js|package\.json|bun\.lock|\.env.*)$">
+    <IfModule mod_authz_core.c>
+        Require all denied
+    </IfModule>
+    <IfModule !mod_authz_core.c>
+        Order allow,deny
+        Deny from all
+    </IfModule>
+</FilesMatch>
+
+Options -Indexes

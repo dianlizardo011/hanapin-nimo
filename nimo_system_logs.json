@@ -1,15 +1,15 @@
 {
   "stats": {
     "firstStartedAt": "2026-12-23T04:48:13.880Z",
-    "lastBootAt": "2026-12-23T04:48:13.880Z",
-    "lastHeartbeatAt": "2026-12-23T04:48:13.880Z",
-    "totalStarts": 1,
-    "totalUptimeMs": 0,
-    "totalDowntimeMs": 0,
-    "failedRequests": 6,
+    "lastBootAt": "2026-12-23T05:34:32.973Z",
+    "lastHeartbeatAt": "2026-12-23T05:34:32.973Z",
+    "totalStarts": 3,
+    "totalUptimeMs": 240326,
+    "totalDowntimeMs": 2484082,
+    "failedRequests": 13,
     "queueAnomalies": 0,
-    "securityEvents": 27,
-    "recoveryEvents": 1
+    "securityEvents": 29,
+    "recoveryEvents": 3
   },
   "entries": [
     {
@@ -326,6 +326,123 @@
       "actorRole": "anonymous",
       "code": "401",
       "message": "HTTP 401 on POST /api/auth/login"
+    },
+    {
+      "id": "LOG-1798003777962-3c4794",
+      "timestamp": "2026-12-23T05:29:37.962Z",
+      "category": "recovery",
+      "level": "warn",
+      "actorRole": "system",
+      "code": "RESTART_GAP",
+      "message": "Recovered after 2484s server pause/restart."
+    },
+    {
+      "id": "LOG-1798003777962-42f7e3",
+      "timestamp": "2026-12-23T05:29:37.962Z",
+      "category": "uptime",
+      "level": "info",
+      "actorRole": "system",
+      "code": "BOOT",
+      "message": "Server started (boot #2)."
+    },
+    {
+      "id": "LOG-1798003778282-ecddce",
+      "timestamp": "2026-12-23T05:29:38.282Z",
+      "category": "recovery",
+      "level": "info",
+      "actorRole": "system",
+      "code": "PWD_MIGRATION",
+      "message": "Upgraded 6 account password(s) to salted scrypt hash."
+    },
+    {
+      "id": "LOG-1798004072973-e4e6c9",
+      "timestamp": "2026-12-23T05:34:32.973Z",
+      "category": "uptime",
+      "level": "info",
+      "actorRole": "system",
+      "code": "BOOT",
+      "message": "Server started (boot #3)."
+    },
+    {
+      "id": "LOG-1798004091553-ce8361",
+      "timestamp": "2026-12-23T05:34:51.554Z",
+      "category": "error",
+      "level": "warn",
+      "actorRole": "anonymous",
+      "code": "401",
+      "message": "HTTP 401 on GET /api/api/state"
+    },
+    {
+      "id": "LOG-1798004091584-78a0a2",
+      "timestamp": "2026-12-23T05:34:51.584Z",
+      "category": "error",
+      "level": "warn",
+      "actorRole": "anonymous",
+      "code": "401",
+      "message": "HTTP 401 on GET /api/api/admin/overview"
+    },
+    {
+      "id": "LOG-1798004091610-0b322d",
+      "timestamp": "2026-12-23T05:34:51.610Z",
+      "category": "error",
+      "level": "warn",
+      "actorRole": "anonymous",
+      "code": "401",
+      "message": "HTTP 401 on GET /api/api/admin/logs.csv"
+    },
+    {
+      "id": "LOG-1798004091650-178de3",
+      "timestamp": "2026-12-23T05:34:51.650Z",
+      "category": "security",
+      "level": "warn",
+      "actorRole": "anonymous",
+      "code": "CSRF_BLOCK",
+      "message": "Blocked cross-origin POST /auth/check."
+    },
+    {
+      "id": "LOG-1798004091651-f474ba",
+      "timestamp": "2026-12-23T05:34:51.651Z",
+      "category": "error",
+      "level": "warn",
+      "actorRole": "anonymous",
+      "code": "403",
+      "message": "HTTP 403 on POST /api/auth/check"
+    },
+    {
+      "id": "LOG-1798004091698-7026e5",
+      "timestamp": "2026-12-23T05:34:51.699Z",
+      "category": "error",
+      "level": "warn",
+      "actorRole": "anonymous",
+      "code": "400",
+      "message": "HTTP 400 on POST /api/api/auth/register"
+    },
+    {
+      "id": "LOG-1798004091729-257197",
+      "timestamp": "2026-12-23T05:34:51.729Z",
+      "category": "error",
+      "level": "warn",
+      "actorRole": "anonymous",
+      "code": "401",
+      "message": "HTTP 401 on PUT /api/api/personnel/status"
+    },
+    {
+      "id": "LOG-1798004091764-ce6dde",
+      "timestamp": "2026-12-23T05:34:51.764Z",
+      "category": "error",
+      "level": "warn",
+      "actorRole": "anonymous",
+      "code": "401",
+      "message": "HTTP 401 on DELETE /api/api/admin/whitelist/6439240"
+    },
+    {
+      "id": "LOG-1798004091816-6cf257",
+      "timestamp": "2026-12-23T05:34:51.816Z",
+      "category": "security",
+      "level": "warn",
+      "actorRole": "anonymous",
+      "code": "LEGACY_API_BLOCK",
+      "message": "Blocked legacy unauthenticated /api.php?action=pull call."
     }
   ]
 }

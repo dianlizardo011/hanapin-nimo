@@ -7,7 +7,7 @@
     <link rel="stylesheet" href="style.css?v=7">
     <!-- Core API & Dialog Engines -->
     <script src="ui-dialogs.js?v=6"></script>
-    <script src="cloud-sync.js?v=6"></script>
+    <script src="cloud-sync.js?v=7"></script>
 </head>
 <body class="portal-page">
     <div class="ocean-ambient" aria-hidden="true">
@@ -214,10 +214,18 @@
 
         function showStatus(message, type) {
             const statusBox = document.getElementById('form-status');
-            statusBox.className = `form-status ${type}`;
-            const iconKey = type === 'success' ? 'success' : type === 'error' ? 'error' : 'info';
+            if (!statusBox) return;
+            const safeType = type === 'success' || type === 'error' ? type : 'info';
+            const safeMsg = (message && String(message).trim())
+                ? String(message)
+                : (safeType === 'error' ? 'Something went wrong. Please try again.' : '');
+            const safeEscape = (typeof escapeHtml === 'function')
+                ? escapeHtml
+                : (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+            statusBox.className = `form-status ${safeType}`;
+            const iconKey = safeType === 'success' ? 'success' : safeType === 'error' ? 'error' : 'info';
             const iconMarkup = (typeof nimoIcon === 'function') ? nimoIcon(iconKey, 'icon-sm') : '';
-            statusBox.innerHTML = `${iconMarkup}<span>${escapeHtml(message)}</span>`;
+            statusBox.innerHTML = `${iconMarkup}<span>${safeEscape(safeMsg)}</span>`;
             statusBox.classList.remove('hidden');
         }
 
