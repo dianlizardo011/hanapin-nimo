@@ -11,7 +11,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Get latest code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
       - name: Sync files to InfinityFree
         uses: SamKirkland/FTP-Deploy-Action@v4.4.0
@@ -19,8 +19,9 @@ jobs:
           server: ${{ secrets.FTP_SERVER }}
           username: ${{ secrets.FTP_USERNAME }}
           password: ${{ secrets.FTP_PASSWORD }}
-          protocol: ftps
+          protocol: ftp
           port: 21
+          timeout: 120000
           local-dir: ./
           server-dir: /htdocs/
           exclude: |
