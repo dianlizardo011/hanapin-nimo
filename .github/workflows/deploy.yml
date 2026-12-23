@@ -18,7 +18,7 @@ jobs:
         with:
           server: ${{ secrets.ftpupload.net }}
           username: ${{ secrets.if0_43210303 }}
-          password: ${{ secrets.Di8266140054an. }}
+          password: ${{ secrets.Di8266140054an }}
           protocol: ftps
           port: 21
           local-dir: ./
