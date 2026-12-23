@@ -1017,7 +1017,7 @@ app.put('/api/personnel/status', requireRole('personnel'), (req, res) => {
     return res.status(400).json({ status: 'error', message: 'Invalid availability status.' });
   }
   if (!currentLocation) {
-    return res.status(400).json({ status: 'error', message: 'Please enter your current desk or floor location.' });
+    return res.status(400).json({ status: 'error', message: 'Please enter your current location on campus.' });
   }
 
   const db = readDb();
@@ -1316,7 +1316,7 @@ app.post('/api/admin/whitelist', requireRole('admin'), (req, res) => {
     return res.status(400).json({ status: 'error', message: 'DepEd ID must be exactly 7 numeric digits.' });
   }
   if (!name) {
-    return res.status(400).json({ status: 'error', message: 'Please enter a teacher name or role.' });
+    return res.status(400).json({ status: 'error', message: 'Please enter a personnel name or position.' });
   }
 
   const db = readDb();

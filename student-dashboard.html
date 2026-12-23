@@ -97,7 +97,7 @@
                     type="text"
                     id="search-input"
                     class="search-input"
-                    placeholder="Search by name, office room (e.g. Registrar), or service (e.g. Form 137)..."
+                    placeholder="Search by name, position, office, building, or service..."
                     oninput="filterPersonnel()"
                 >
             </div>
@@ -117,7 +117,7 @@
         <div class="modal-content" onclick="event.stopPropagation()">
             <h3 class="modal-title">Request Consultation</h3>
             <p class="modal-subtitle">
-                Target: <strong id="modal-target-name" style="color: var(--text-dark);">--</strong>
+                Personnel: <strong id="modal-target-name" style="color: var(--text-dark);">--</strong>
             </p>
             <form id="consultation-form" onsubmit="submitConsultationRequest(event)" class="modal-form">
                 <div>
@@ -127,8 +127,8 @@
                     </select>
                 </div>
                 <div>
-                    <label class="field-label" for="modal-note-input">Brief Note or Section</label>
-                    <input type="text" id="modal-note-input" placeholder="e.g. Grade 12 - Question about SF10" required>
+                    <label class="field-label" for="modal-note-input">Grade & Section / Brief Concern</label>
+                    <input type="text" id="modal-note-input" placeholder="e.g. Grade 11 - HUMSS, requesting SF10" required>
                 </div>
                 <div class="modal-actions" style="margin-top: 0.75rem;">
                     <button type="button" onclick="closeRequestModal()" class="btn-secondary">Cancel</button>
@@ -220,11 +220,13 @@
 
             const filtered = directory.filter(p => {
                 const matchName = p.name ? p.name.toLowerCase().includes(term) : false;
+                const matchRole = p.role ? p.role.toLowerCase().includes(term) : false;
                 const matchOffice = p.office ? p.office.toLowerCase().includes(term) : false;
+                const matchLoc = p.currentLocation ? p.currentLocation.toLowerCase().includes(term) : false;
                 const matchServices = Array.isArray(p.services)
                     ? p.services.some(s => s.toLowerCase().includes(term))
                     : false;
-                return matchName || matchOffice || matchServices;
+                return matchName || matchRole || matchOffice || matchLoc || matchServices;
             });
 
             if (filtered.length === 0) {
@@ -283,7 +285,7 @@
 
                         <div class="info-list">
                             <div class="info-item">${nimoIcon('building', 'icon-sm')}<span><strong>Office:</strong> ${escapeHtml(p.office)}</span></div>
-                            <div class="info-item">${nimoIcon('mapPin', 'icon-sm')}<span><strong>Location:</strong> ${escapeHtml(p.currentLocation || 'At assigned desk')}</span></div>
+                            <div class="info-item">${nimoIcon('mapPin', 'icon-sm')}<span><strong>Now At:</strong> ${escapeHtml(p.currentLocation || p.office || 'Assigned office')}</span></div>
                             <div class="info-item tabular-nums">${nimoIcon('users', 'icon-sm')}<span><strong>In Line:</strong> ${waitingCount} student(s) waiting</span></div>
                         </div>
                         <div class="services-tag-list">${servicesText}</div>

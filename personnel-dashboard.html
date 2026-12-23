@@ -58,19 +58,37 @@
 
             <form onsubmit="saveStatusUpdate(event)" class="status-update-form">
                 <div>
-                    <label class="field-label" for="status-select">My Status</label>
+                    <label class="field-label" for="status-select">Availability Status</label>
                     <select id="status-select" class="select-input">
                         <option value="Available">Available (Accepting Requests)</option>
-                        <option value="Busy">Busy (In Class / In Consultation)</option>
-                        <option value="Out of Office">Out of Office</option>
+                        <option value="Busy">Busy (In Class / Consultation)</option>
+                        <option value="Out of Office">Out of Office / Away from Station</option>
                     </select>
                 </div>
                 <div>
-                    <label class="field-label" for="location-input">Current Desk / Floor Location</label>
-                    <input type="text" id="location-input" class="text-input" placeholder="e.g. Table 4, Faculty Room A" required>
+                    <label class="field-label" for="location-input">Current Location on Campus</label>
+                    <input type="text" id="location-input" class="text-input" list="dnihs-location-options" placeholder="e.g. Building 1 - Registrar, Canteen 1, Gate 2" required>
                 </div>
                 <button type="submit" class="btn-request" style="width: auto; min-width: 132px; height: 42px;">Save Status</button>
             </form>
+            <datalist id="dnihs-location-options">
+                <option value="Building 1 (Ground Floor)">
+                <option value="Building 1 (2nd Floor)">
+                <option value="Building 2 (Ground Floor)">
+                <option value="Building 2 (2nd Floor)">
+                <option value="Building 3 (Ground Floor)">
+                <option value="Building 3 (2nd Floor)">
+                <option value="Building 4 (Ground Floor)">
+                <option value="Building 4 (2nd Floor)">
+                <option value="Registrar's Office">
+                <option value="School Library">
+                <option value="Teacher Faculty Room">
+                <option value="Computer Laboratory">
+                <option value="Canteen 1">
+                <option value="Canteen 2">
+                <option value="Gate 1 (Main Gate)">
+                <option value="Gate 2">
+            </datalist>
         </section>
 
         <!-- Requests & Virtual Queue Panels -->
@@ -148,16 +166,16 @@
             </p>
             <form onsubmit="confirmAcceptWithLocation(event)" class="modal-form">
                 <div>
-                    <label class="field-label" for="meeting-place-choice">Destination Location</label>
+                    <label class="field-label" for="meeting-place-choice">Meeting Location</label>
                     <select id="meeting-place-choice" onchange="toggleCustomMeetingField()">
-                        <option value="office">My Official Office</option>
-                        <option value="current">My Current Desk / Reported Location</option>
-                        <option value="custom">Enter Specific / Custom Location</option>
+                        <option id="opt-meeting-office" value="office">Assigned Office</option>
+                        <option id="opt-meeting-current" value="current">Current Location</option>
+                        <option value="custom">Other Campus Location</option>
                     </select>
                 </div>
                 <div id="custom-meeting-container" class="hidden">
-                    <label class="field-label" for="custom-meeting-input">Specify Custom Location</label>
-                    <input type="text" id="custom-meeting-input" placeholder="e.g. Library Discussion Table 2, Bench outside SHS Bldg">
+                    <label class="field-label" for="custom-meeting-input">Specify Campus Location</label>
+                    <input type="text" id="custom-meeting-input" list="dnihs-location-options" placeholder="e.g. Canteen 1, Near Gate 2, Building 3 (2nd Floor)">
                 </div>
                 <div class="modal-actions" style="margin-top: 0.75rem;">
                     <button type="button" onclick="closeAcceptModal()" class="btn-secondary">Cancel</button>
@@ -192,20 +210,20 @@
                     <input type="text" id="prof-name" placeholder="e.g. Mr. Juan Dela Cruz, LPT" required>
                 </div>
                 <div>
-                    <label class="field-label" for="prof-role">Role / Position in DNIHS</label>
-                    <input type="text" id="prof-role" placeholder="e.g. Grade 12 Adviser, Registrar, Librarian" required>
+                    <label class="field-label" for="prof-role">Position / Designation</label>
+                    <input type="text" id="prof-role" placeholder="e.g. School Registrar, Librarian, Grade 12 Adviser" required>
                 </div>
                 <div>
-                    <label class="field-label" for="prof-office">Assigned Room / Department Office</label>
-                    <input type="text" id="prof-office" placeholder="e.g. Senior High Faculty Room (SHS Bldg 3F)" required>
+                    <label class="field-label" for="prof-office">Assigned Office / Room</label>
+                    <input type="text" id="prof-office" list="dnihs-location-options" placeholder="e.g. Registrar's Office, Building 1 (Ground Floor)" required>
                 </div>
                 <div>
-                    <label class="field-label" for="prof-location">Desk or Default Station</label>
-                    <input type="text" id="prof-location" placeholder="e.g. Table 5, Window 1" required>
+                    <label class="field-label" for="prof-location">Default Where Students Can Find You</label>
+                    <input type="text" id="prof-location" list="dnihs-location-options" placeholder="e.g. Window 1, Building 2 Room 204, Faculty Table 3" required>
                 </div>
                 <div>
-                    <label class="field-label" for="prof-services">Services Handled (Separate with commas)</label>
-                    <input type="text" id="prof-services" placeholder="e.g. Grade Inquiries, Form 137, Signing Clearance" required>
+                    <label class="field-label" for="prof-services">Services / Concerns Handled (Separate with commas)</label>
+                    <input type="text" id="prof-services" placeholder="e.g. Form 137 / SF10, Certificate of Enrollment, Grade Inquiries" required>
                 </div>
                 <div class="modal-actions" style="margin-top: 0.75rem;">
                     <button type="button" id="prof-cancel-btn" onclick="closeProfileModal()" class="btn-secondary hidden">Cancel</button>
@@ -429,7 +447,7 @@
             const currentLocation = document.getElementById('location-input').value.trim();
 
             if (!currentLocation) {
-                customAlert("Please enter your current desk or floor location.", "Location Required", "warning");
+                customAlert("Please enter your current location on campus.", "Location Required", "warning");
                 return;
             }
 
@@ -489,6 +507,20 @@
 
         function promptAcceptModal(requestId) {
             selectedRequestIdForAccept = requestId;
+            const optOffice = document.getElementById('opt-meeting-office');
+            const optCurrent = document.getElementById('opt-meeting-current');
+            const officeText = (myProfile && myProfile.office) ? myProfile.office : 'Assigned Office';
+            const currentText = (myProfile && myProfile.currentLocation) ? myProfile.currentLocation : officeText;
+            if (optOffice) {
+                optOffice.textContent = `Assigned Office — ${officeText}`;
+            }
+            if (optCurrent) {
+                optCurrent.textContent = `Current Location — ${currentText}`;
+                // Avoid showing a duplicate option if current location is identical to assigned office
+                const isSame = officeText.trim().toLowerCase() === currentText.trim().toLowerCase();
+                optCurrent.hidden = isSame;
+                optCurrent.disabled = isSame;
+            }
             document.getElementById('meeting-place-choice').value = 'office';
             document.getElementById('custom-meeting-container').classList.add('hidden');
             document.getElementById('custom-meeting-input').value = '';

@@ -947,7 +947,7 @@ if ($rawRoute === 'personnel/status' && ($method === 'PUT' || $method === 'POST'
         json_out(['status' => 'error', 'message' => 'Invalid availability status.'], 400);
     }
     if ($currentLocation === '') {
-        json_out(['status' => 'error', 'message' => 'Please enter your current desk or floor location.'], 400);
+        json_out(['status' => 'error', 'message' => 'Please enter your current location on campus.'], 400);
     }
 
     $found = null;
@@ -1255,7 +1255,7 @@ if ($rawRoute === 'admin/whitelist' && $method === 'POST') {
     $id = trim((string)($body['id'] ?? ''));
     $name = substr(trim((string)($body['name'] ?? '')), 0, 120);
     if (!preg_match('/^\d{7}$/', $id)) json_out(['status' => 'error', 'message' => 'DepEd ID must be exactly 7 numeric digits.'], 400);
-    if ($name === '') json_out(['status' => 'error', 'message' => 'Please enter a teacher name or role.'], 400);
+    if ($name === '') json_out(['status' => 'error', 'message' => 'Please enter a personnel name or position.'], 400);
     if (is_whitelisted($db, $id)) json_out(['status' => 'error', 'message' => 'This DepEd ID is already on the authorized list.'], 409);
 
     $db['whitelist'][] = ['id' => $id, 'name' => $name, 'assigned' => false];
