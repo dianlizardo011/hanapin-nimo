@@ -24,14 +24,16 @@
         // Ignore storage errors
     }
 
-    // Map '/api/foo/bar?x=1' -> 'api.php?route=foo/bar&x=1'
+    // Map '/api/foo/bar?x=1' -> 'api.php?route=foo__bar&x=1'
+    // Using '__' avoids %2F encoded slashes that InfinityFree/Apache WAF can block.
     function toApiUrl(url, methodOverride) {
         if (typeof url === 'string' && url.startsWith('/api/')) {
             const qIndex = url.indexOf('?');
             const pathPart = qIndex !== -1 ? url.slice(5, qIndex) : url.slice(5);
+            const safeRoute = pathPart.replace(/^\/+|\/+$/g, '').replace(/\//g, '__');
             const existingQuery = qIndex !== -1 ? url.slice(qIndex + 1) : '';
             const params = new URLSearchParams(existingQuery);
-            params.set('route', pathPart);
+            params.set('route', safeRoute);
             if (methodOverride) {
                 params.set('_method', methodOverride);
             }
@@ -69,27 +71,57 @@
             body = JSON.stringify(body);
         }
 
-        const res = await fetch(targetUrl, {
-            method: fetchMethod,
-            headers,
-            body,
-            credentials: 'same-origin',
-            cache: 'no-store'
-        });
+        let res;
+        try {
+            res = await fetch(targetUrl, {
+                method: fetchMethod,
+                headers,
+                body,
+                credentials: 'same-origin',
+                cache: 'no-store'
+            });
+        } catch (err) {
+            const reason = err && err.message ? err.message : 'Network blocked';
+            return {
+                ok: false,
+                status: 0,
+                data: {
+                    status: 'error',
+                    message: `Unable to reach api.php (${reason}). Please refresh the page and check your connection.`
+                },
+                res: null
+            };
+        }
 
         let data = null;
-        const contentType = res.headers.get('content-type') || '';
+        const contentType = (res.headers.get('content-type') || '').toLowerCase();
         if (contentType.includes('application/json')) {
             try {
                 data = await res.json();
             } catch {
-                data = null;
+                data = {
+                    status: 'error',
+                    message: `Server sent invalid JSON (HTTP ${res.status}).`
+                };
             }
-        } else if (!res.ok && !contentType.includes('text/csv')) {
-            data = {
-                status: 'error',
-                message: `Server returned an unexpected response (HTTP ${res.status}). Make sure api.php is uploaded.`
-            };
+        } else if (!contentType.includes('text/csv') && res.status !== 204) {
+            let textSnippet = '';
+            try {
+                textSnippet = (await res.text()).slice(0, 400);
+            } catch {
+                textSnippet = '';
+            }
+            if (textSnippet.includes('aes.js') || textSnippet.includes('__test')) {
+                data = {
+                    status: 'error',
+                    message: 'InfinityFree security check intercepted the request. Please refresh this page once and try again.'
+                };
+            } else {
+                data = {
+                    status: 'error',
+                    message: `Server returned an unexpected response (HTTP ${res.status}). Make sure api.php is uploaded properly.`
+                };
+            }
         }
 
         return { ok: res.ok, status: res.status, data, res };

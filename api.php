@@ -8,6 +8,7 @@
 
 error_reporting(0);
 ini_set('display_errors', '0');
+ob_start();
 
 define('BASE_DIR', __DIR__);
 define('DB_FILE', BASE_DIR . '/nimo_cloud_db.json');
@@ -26,11 +27,34 @@ header('X-Content-Type-Options: nosniff');
 
 // ---------- HELPERS ----------
 function json_out($payload, $status = 200) {
-    http_response_code($status);
-    header('Content-Type: application/json; charset=utf-8');
+    while (ob_get_level() > 0) {
+        @ob_end_clean();
+    }
+    if (!headers_sent()) {
+        http_response_code($status);
+        header('Content-Type: application/json; charset=utf-8');
+        header('Cache-Control: no-store');
+    }
     echo json_encode($payload, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
     exit;
 }
+
+register_shutdown_function(function () {
+    $err = error_get_last();
+    if ($err && in_array($err['type'], [E_ERROR, E_PARSE, E_CORE_ERROR, E_COMPILE_ERROR, E_USER_ERROR], true)) {
+        json_out([
+            'status' => 'error',
+            'message' => 'Server PHP error (line ' . (int)$err['line'] . '): ' . substr((string)$err['message'], 0, 140)
+        ], 500);
+    }
+});
+
+set_exception_handler(function ($e) {
+    json_out([
+        'status' => 'error',
+        'message' => 'Server exception (line ' . (int)$e->getLine() . '): ' . substr((string)$e->getMessage(), 0, 140)
+    ], 500);
+});
 
 function get_json_body() {
     $raw = file_get_contents('php://input');
@@ -269,7 +293,11 @@ function get_session_secret() {
         if (strlen($existing) >= 32) return $existing;
     }
     $generated = bin2hex(random_bytes(32));
-    @file_put_contents(SECRET_FILE, $generated, LOCK_EX);
+    $written = @file_put_contents(SECRET_FILE, $generated, LOCK_EX);
+    if ($written === false) {
+        // Fallback when directory does not allow dotfile creation on shared host
+        return hash('sha256', __FILE__ . '|' . php_uname('n') . '|hanapin-nimo-dnihs');
+    }
     return $generated;
 }
 
@@ -347,14 +375,17 @@ function check_csrf($method) {
     if (!in_array($method, ['POST', 'PUT', 'PATCH', 'DELETE'], true)) return;
     $custom = isset($_SERVER['HTTP_X_REQUESTED_WITH']) ? $_SERVER['HTTP_X_REQUESTED_WITH'] : '';
     if ($custom === 'HanapinNimo') return;
-    $origin = isset($_SERVER['HTTP_ORIGIN']) ? $_SERVER['HTTP_ORIGIN'] : '';
-    if ($origin) {
-        $originHost = strtolower((string)parse_url($origin, PHP_URL_HOST));
-        $port = parse_url($origin, PHP_URL_PORT);
-        $originFull = $port ? ($originHost . ':' . $port) : $originHost;
-        $expectedHost = strtolower(trim(explode(',', $_SERVER['HTTP_X_FORWARDED_HOST'] ?? ($_SERVER['HTTP_HOST'] ?? ''))[0]));
-        if ($expectedHost && ($originFull === $expectedHost || $originHost === explode(':', $expectedHost)[0])) {
-            return;
+    $expectedHost = strtolower(trim(explode(',', $_SERVER['HTTP_X_FORWARDED_HOST'] ?? ($_SERVER['HTTP_HOST'] ?? ''))[0]));
+    $expectedName = explode(':', $expectedHost)[0];
+    foreach (['HTTP_ORIGIN', 'HTTP_REFERER'] as $hdr) {
+        $val = isset($_SERVER[$hdr]) ? $_SERVER[$hdr] : '';
+        if ($val) {
+            $h = strtolower((string)parse_url($val, PHP_URL_HOST));
+            $port = parse_url($val, PHP_URL_PORT);
+            $full = $port ? ($h . ':' . $port) : $h;
+            if ($expectedHost && ($full === $expectedHost || $h === $expectedName)) {
+                return;
+            }
         }
     }
     record_log('security', 'warn', 'anonymous', 'Blocked cross-origin state-changing request.', 'CSRF_BLOCK');
@@ -461,7 +492,15 @@ function get_next_ticket_number(&$person) {
 }
 
 // ---------- ROUTING ----------
-$rawRoute = isset($_GET['route']) ? trim((string)$_GET['route'], '/') : '';
+$rawRoute = isset($_GET['route']) ? trim((string)$_GET['route']) : '';
+// Support '__' separator (avoids %2F / encoded slashes being blocked by Apache/WAF on InfinityFree)
+if ($rawRoute !== '') {
+    $rawRoute = str_replace('__', '/', $rawRoute);
+}
+$rawRoute = trim($rawRoute, '/');
+if (strpos($rawRoute, '..') !== false || strpos($rawRoute, '\\') !== false) {
+    json_out(['status' => 'error', 'message' => 'Invalid API route.'], 400);
+}
 $method = strtoupper($_SERVER['REQUEST_METHOD'] ?? 'GET');
 if (isset($_GET['_method']) && in_array(strtoupper($_GET['_method']), ['PUT', 'DELETE', 'PATCH'], true)) {
     $method = strtoupper($_GET['_method']);

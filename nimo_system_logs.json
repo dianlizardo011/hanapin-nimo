@@ -1,15 +1,15 @@
 {
   "stats": {
     "firstStartedAt": "2026-12-23T04:48:13.880Z",
-    "lastBootAt": "2026-12-23T05:34:32.973Z",
-    "lastHeartbeatAt": "2026-12-23T05:34:32.973Z",
-    "totalStarts": 3,
-    "totalUptimeMs": 240326,
-    "totalDowntimeMs": 2484082,
-    "failedRequests": 13,
+    "lastBootAt": "2026-12-23T05:58:59.053Z",
+    "lastHeartbeatAt": "2026-12-23T05:58:59.053Z",
+    "totalStarts": 5,
+    "totalUptimeMs": 420706,
+    "totalDowntimeMs": 3727090,
+    "failedRequests": 15,
     "queueAnomalies": 0,
     "securityEvents": 29,
-    "recoveryEvents": 3
+    "recoveryEvents": 5
   },
   "entries": [
     {
@@ -443,6 +443,60 @@
       "actorRole": "anonymous",
       "code": "LEGACY_API_BLOCK",
       "message": "Blocked legacy unauthenticated /api.php?action=pull call."
+    },
+    {
+      "id": "LOG-1798005315981-9fb782",
+      "timestamp": "2026-12-23T05:55:15.981Z",
+      "category": "recovery",
+      "level": "warn",
+      "actorRole": "system",
+      "code": "RESTART_GAP",
+      "message": "Recovered after 1243s server pause/restart."
+    },
+    {
+      "id": "LOG-1798005315982-cc06c9",
+      "timestamp": "2026-12-23T05:55:15.982Z",
+      "category": "uptime",
+      "level": "info",
+      "actorRole": "system",
+      "code": "BOOT",
+      "message": "Server started (boot #4)."
+    },
+    {
+      "id": "LOG-1798005316358-c1e76b",
+      "timestamp": "2026-12-23T05:55:16.358Z",
+      "category": "recovery",
+      "level": "info",
+      "actorRole": "system",
+      "code": "PWD_MIGRATION",
+      "message": "Upgraded 6 account password(s) to salted scrypt hash."
+    },
+    {
+      "id": "LOG-1798005539053-ec1f7e",
+      "timestamp": "2026-12-23T05:58:59.053Z",
+      "category": "uptime",
+      "level": "info",
+      "actorRole": "system",
+      "code": "BOOT",
+      "message": "Server started (boot #5)."
+    },
+    {
+      "id": "LOG-1798005557525-68957b",
+      "timestamp": "2026-12-23T05:59:17.525Z",
+      "category": "error",
+      "level": "warn",
+      "actorRole": "anonymous",
+      "code": "401",
+      "message": "HTTP 401 on PUT /api/api/personnel/status"
+    },
+    {
+      "id": "LOG-1798005557546-3feaa4",
+      "timestamp": "2026-12-23T05:59:17.546Z",
+      "category": "error",
+      "level": "warn",
+      "actorRole": "anonymous",
+      "code": "401",
+      "message": "HTTP 401 on DELETE /api/api/admin/whitelist/6439240"
     }
   ]
 }

@@ -498,7 +498,7 @@ app.use(express.json({ limit: '4mb' }));
 // so the exact same frontend works identically on InfinityFree (PHP) and Node.js.
 app.use((req, res, next) => {
   if (req.path === '/api.php' && typeof req.query.route === 'string' && req.query.route.trim() !== '') {
-    const cleanRoute = req.query.route.trim().replace(/^\/+/, '');
+    const cleanRoute = req.query.route.trim().replace(/__/g, '/').replace(/^\/+/, '');
     if (cleanRoute.includes('..') || cleanRoute.includes('\\')) {
       return res.status(400).json({ status: 'error', message: 'Invalid API route.' });
     }

@@ -7,7 +7,7 @@
     <link rel="stylesheet" href="style.css?v=7">
     <!-- Core API & Dialog Engines -->
     <script src="ui-dialogs.js?v=6"></script>
-    <script src="cloud-sync.js?v=7"></script>
+    <script src="cloud-sync.js?v=8"></script>
 </head>
 <body class="portal-page">
     <div class="ocean-ambient" aria-hidden="true">
@@ -283,8 +283,9 @@
                             idInput.value = '';
                         }
                     }
-                } catch {
-                    showStatus("Unable to reach server. Please try again.", "error");
+                } catch (err) {
+                    const detail = err && err.message ? ` (${err.message})` : '';
+                    showStatus(`Unable to reach server${detail}. Please refresh and try again.`, "error");
                 } finally {
                     actionBtn.disabled = false;
                 }
@@ -334,8 +335,9 @@
                         showStatus("New account detected. Create a password and accept the privacy notice.", "info");
                     }
                     passwordInput.focus();
-                } catch {
-                    showStatus("Unable to reach server. Please check your connection.", "error");
+                } catch (err) {
+                    const detail = err && err.message ? ` (${err.message})` : '';
+                    showStatus(`Unable to reach server${detail}. Please refresh and check your connection.`, "error");
                 } finally {
                     actionBtn.disabled = false;
                 }
@@ -391,8 +393,9 @@
                         showStatus(data?.message || "Could not complete registration.", "error");
                     }
                 }
-            } catch {
-                showStatus("Unable to reach server. Please try again.", "error");
+            } catch (err) {
+                const detail = err && err.message ? ` (${err.message})` : '';
+                showStatus(`Unable to reach server${detail}. Please refresh and try again.`, "error");
             } finally {
                 actionBtn.disabled = false;
             }
