@@ -4,51 +4,43 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Hanapin Nimo - Dayap National Integrated High School</title>
-    <link rel="stylesheet" href="style.css?v=3">
+    <link rel="stylesheet" href="style.css?v=5">
     <!-- Core Cloud & Data Engines -->
-    <script src="seed-data.js?v=3"></script>
-    <script src="ui-dialogs.js?v=3"></script>
-    <script src="cloud-sync.js?v=3"></script>
+    <script src="seed-data.js?v=5"></script>
+    <script src="ui-dialogs.js?v=5"></script>
+    <script src="cloud-sync.js?v=5"></script>
 </head>
-<body style="display: flex; align-items: center; justify-content: center; min-height: 100vh; position: relative;">
-    <!-- Underwater Ambient Bubbles -->
-    <div class="ocean-ambient">
-        <div class="bubble"></div>
-        <div class="bubble"></div>
-        <div class="bubble"></div>
-        <div class="bubble"></div>
-        <div class="bubble"></div>
-    </div>
-    
+<body class="portal-page">
     <div class="portal-card">
         <!-- 3-Way Role Switcher -->
         <div class="role-switch-container">
-            <div class="role-switch">
-                <button type="button" id="btn-student" onclick="switchRole('student')" class="role-btn active">
+            <div class="role-switch" role="tablist" aria-label="Select portal role">
+                <button type="button" id="btn-student" onclick="switchRole('student')" class="role-btn active" role="tab" aria-selected="true">
                     Student
                 </button>
-                <button type="button" id="btn-personnel" onclick="switchRole('personnel')" class="role-btn">
+                <button type="button" id="btn-personnel" onclick="switchRole('personnel')" class="role-btn" role="tab" aria-selected="false">
                     Personnel
                 </button>
-                <button type="button" id="btn-admin" onclick="switchRole('admin')" class="role-btn">
-                    🛡️ Admin
+                <button type="button" id="btn-admin" onclick="switchRole('admin')" class="role-btn" role="tab" aria-selected="false">
+                    <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/></svg>
+                    Admin
                 </button>
             </div>
         </div>
 
         <!-- Header Area with Dual Logos -->
         <div class="header-area">
-            <div style="display: flex; justify-content: center; align-items: center; gap: 0.75rem; margin-bottom: 0.5rem;">
+            <div class="portal-logos">
                 <!-- DNIHS School Logo -->
-                <img src="school-logo.png" alt="DNIHS Seal" class="school-nav-logo" style="width: 4rem; height: 4rem;" onerror="this.onerror=null; this.src='data:image/svg+xml;utf8,<svg xmlns=\'http://www.w3.org/2000/svg\' viewBox=\'0 0 100 100\'><circle cx=\'50\' cy=\'50\' r=\'48\' fill=\'%231e3a8a\' stroke=\'%23f59e0b\' stroke-width=\'4\'/><text x=\'50\' y=\'58\' font-size=\'22\' font-weight=\'bold\' text-anchor=\'middle\' fill=\'%23ffffff\'>DNIHS</text></svg>'">
+                <img src="school-logo.png" alt="DNIHS Seal" class="school-nav-logo" style="width: 3.75rem; height: 3.75rem;" onerror="this.onerror=null; this.src='data:image/svg+xml;utf8,<svg xmlns=\'http://www.w3.org/2000/svg\' viewBox=\'0 0 100 100\'><circle cx=\'50\' cy=\'50\' r=\'48\' fill=\'%231e3a8a\' stroke=\'%23f59e0b\' stroke-width=\'4\'/><text x=\'50\' y=\'58\' font-size=\'22\' font-weight=\'bold\' text-anchor=\'middle\' fill=\'%23ffffff\'>DNIHS</text></svg>'">
                 <!-- Hanapin Nimo Logo -->
-                <div class="icon-box" style="margin-bottom: 0; width: 4rem; height: 4rem;">
-                    <img src="logo.png" alt="Hanapin Nimo Logo" class="brand-logo" onerror="handleLogoError(this)">
+                <div class="icon-box">
+                    <img src="Logo.png" alt="Hanapin Nimo Logo" class="brand-logo" onerror="handleLogoError(this)">
                 </div>
             </div>
             <h1 id="portal-title" class="portal-title">Student Portal</h1>
             <p id="portal-subtitle" class="portal-subtitle">Enter your 12-digit LRN to locate DNIHS personnel</p>
-            
+
             <div class="project-badge">
                 Dayap National Integrated High School
             </div>
@@ -61,12 +53,13 @@
                 <label id="input-label" for="idNumber">
                     LRN (Learner Reference Number)
                 </label>
-                <input 
-                    type="text" 
-                    id="idNumber" 
-                    required 
+                <input
+                    type="text"
+                    id="idNumber"
+                    required
                     placeholder="e.g. 109876543210 (12 digits)"
                     autocomplete="off"
+                    class="tabular-nums"
                 >
             </div>
 
@@ -75,9 +68,9 @@
                 <label id="password-label" for="passwordInput">
                     Password
                 </label>
-                <input 
-                    type="password" 
-                    id="passwordInput" 
+                <input
+                    type="password"
+                    id="passwordInput"
                     placeholder="Enter password (min. 4 characters)"
                 >
                 <p id="password-hint" class="password-hint">Enter your password to continue.</p>
@@ -87,26 +80,18 @@
             <div id="form-status" class="form-status hidden" aria-live="polite"></div>
 
             <!-- Action Buttons -->
-            <button 
-                type="submit" 
-                id="action-btn"
-                class="action-btn"
-            >
+            <button type="submit" id="action-btn" class="action-btn">
                 Confirm & Check LRN
             </button>
-            
-            <button 
-                type="button" 
-                id="back-btn" 
-                onclick="resetForm()" 
-                class="back-btn hidden"
-            >
-                ← Back to ID Entry
+
+            <button type="button" id="back-btn" onclick="resetForm()" class="back-btn hidden">
+                <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg>
+                Back to ID Entry
             </button>
         </form>
     </div>
 
-    <!-- BUILT-IN FAILSAFE AUTHENTICATION CONTROLLER -->
+    <!-- AUTHENTICATION CONTROLLER -->
     <script>
         let currentRole = 'student';
         let isExistingAccount = false;
@@ -128,9 +113,14 @@
             btnStudent.className = 'role-btn';
             btnPersonnel.className = 'role-btn';
             btnAdmin.className = 'role-btn';
+            btnStudent.setAttribute('aria-selected', 'false');
+            btnPersonnel.setAttribute('aria-selected', 'false');
+            btnAdmin.setAttribute('aria-selected', 'false');
+            actionBtn.className = 'action-btn';
 
             if (role === 'student') {
                 btnStudent.classList.add('active');
+                btnStudent.setAttribute('aria-selected', 'true');
                 portalTitle.textContent = "Student Portal";
                 portalSubtitle.textContent = "Enter your 12-digit LRN to locate DNIHS personnel";
                 inputLabel.textContent = "LRN (Learner Reference Number)";
@@ -139,6 +129,7 @@
                 actionBtn.textContent = "Confirm & Check LRN";
             } else if (role === 'personnel') {
                 btnPersonnel.classList.add('active');
+                btnPersonnel.setAttribute('aria-selected', 'true');
                 portalTitle.textContent = "Personnel Portal";
                 portalSubtitle.textContent = "Enter your 7-digit DepEd Employee ID Number";
                 inputLabel.textContent = "DepEd Employee ID Number";
@@ -147,19 +138,23 @@
                 actionBtn.textContent = "Confirm DepEd ID";
             } else if (role === 'admin') {
                 btnAdmin.classList.add('admin-tab-active');
+                btnAdmin.setAttribute('aria-selected', 'true');
                 portalTitle.textContent = "Administrator Suite";
                 portalSubtitle.textContent = "Enter 4-Digit Administrator Security PIN";
                 inputLabel.textContent = "Master Admin PIN";
                 idInput.placeholder = "Enter PIN (Default: 1234)";
                 idInput.type = "password";
                 actionBtn.textContent = "Authenticate Admin";
+                actionBtn.classList.add('admin-submit');
             }
         }
 
         function showStatus(message, type) {
             const statusBox = document.getElementById('form-status');
             statusBox.className = `form-status ${type}`;
-            statusBox.textContent = message;
+            const iconKey = type === 'success' ? 'success' : type === 'error' ? 'error' : 'info';
+            const iconMarkup = (typeof nimoIcon === 'function') ? nimoIcon(iconKey, 'icon-sm') : '';
+            statusBox.innerHTML = `${iconMarkup}<span>${escapeHtml(message)}</span>`;
             statusBox.classList.remove('hidden');
         }
 
@@ -169,7 +164,6 @@
         }
 
         function handleAuthFlow(event) {
-            // STOP DEFAULT PAGE REFRESH IMMEDIATELY
             if (event && event.preventDefault) {
                 event.preventDefault();
             }
@@ -187,11 +181,11 @@
             if (currentRole === 'admin') {
                 const enteredPin = idInput.value.trim();
                 if (enteredPin === "1234") {
-                    showStatus("✅ PIN verified! Entering Administrator Suite...", "success");
+                    showStatus("PIN verified. Entering Administrator Suite...", "success");
                     localStorage.setItem('hanapin_nimo_admin_authenticated', 'true');
                     setTimeout(() => { window.location.href = 'accounts.html'; }, 500);
                 } else {
-                    showStatus("❌ Incorrect Administrator PIN! (Default: 1234)", "error");
+                    showStatus("Incorrect Administrator PIN. (Default: 1234)", "error");
                     idInput.value = '';
                 }
                 return false;
@@ -203,19 +197,19 @@
 
                 if (currentRole === 'student') {
                     if (!/^\d{12}$/.test(idVal)) {
-                        showStatus("❌ Invalid LRN! Student LRN must be exactly 12 numeric digits.", "error");
+                        showStatus("Invalid LRN. Student LRN must be exactly 12 numeric digits.", "error");
                         return false;
                     }
 
                     // Check for suspension
                     const suspendedList = JSON.parse(localStorage.getItem('nimo_suspended_students') || '[]');
                     if (suspendedList.includes(idVal)) {
-                        showStatus("🚫 This student LRN has been SUSPENDED by the School Administrator.", "error");
+                        showStatus("This student LRN has been suspended by the School Administrator.", "error");
                         return false;
                     }
                 } else if (currentRole === 'personnel') {
                     if (!/^\d{7}$/.test(idVal)) {
-                        showStatus("❌ Invalid DepEd ID! Personnel ID must be exactly 7 numeric digits (e.g. 6439240).", "error");
+                        showStatus("Invalid DepEd ID. Personnel ID must be exactly 7 numeric digits (e.g. 6439240).", "error");
                         return false;
                     }
 
@@ -223,7 +217,7 @@
                     const whitelist = JSON.parse(localStorage.getItem('nimo_deped_whitelist') || '[]');
                     const isApproved = whitelist.some(item => item.id === idVal);
                     if (!isApproved) {
-                        showStatus("🚫 Unauthorized ID. This DepEd ID is not on the DNIHS Authorized Roster. Contact ICT Admin.", "error");
+                        showStatus("Unauthorized ID. This DepEd ID is not on the DNIHS Authorized Roster. Contact ICT Admin.", "error");
                         return false;
                     }
                 }
@@ -240,12 +234,12 @@
                     isExistingAccount = true;
                     passwordHint.textContent = "Enter your registered password to log in.";
                     actionBtn.textContent = "Log In";
-                    showStatus("Account recognized! Enter your password.", "info");
+                    showStatus("Account recognized. Enter your password.", "info");
                 } else {
                     isExistingAccount = false;
                     passwordHint.textContent = "First time? Set your permanent password (min. 4 characters).";
                     actionBtn.textContent = "Register & Continue";
-                    showStatus("New account detected! Create a password to register.", "info");
+                    showStatus("New account detected. Create a password to register.", "info");
                 }
                 passwordInput.focus();
                 return false;
@@ -254,7 +248,7 @@
             // 3. STEP 2: PASSWORD VERIFICATION
             const enteredPassword = passwordInput.value.trim();
             if (enteredPassword.length < 4) {
-                showStatus("❌ Password must be at least 4 characters long.", "error");
+                showStatus("Password must be at least 4 characters long.", "error");
                 return false;
             }
 
@@ -267,12 +261,12 @@
                         id: currentIdentifier,
                         role: currentRole
                     }));
-                    showStatus("✅ Login successful! Redirecting...", "success");
+                    showStatus("Login successful. Redirecting...", "success");
                     setTimeout(() => {
                         window.location.href = currentRole === 'student' ? 'student-dashboard.html' : 'personnel-dashboard.html';
                     }, 500);
                 } else {
-                    showStatus("❌ Incorrect password. Access denied.", "error");
+                    showStatus("Incorrect password. Access denied.", "error");
                     passwordInput.value = '';
                     passwordInput.focus();
                 }
@@ -284,11 +278,11 @@
                     role: currentRole
                 }));
 
-                if (window.CloudSync && typeof window.CloudSync.push === 'function') {
-                    window.CloudSync.push();
+                if (window.CloudSync && typeof window.CloudSync.pushNow === 'function') {
+                    window.CloudSync.pushNow();
                 }
 
-                showStatus("✅ Account registered! Welcome to DNIHS Hanapin Nimo.", "success");
+                showStatus("Account registered. Welcome to DNIHS Hanapin Nimo.", "success");
                 setTimeout(() => {
                     window.location.href = currentRole === 'student' ? 'student-dashboard.html' : 'personnel-dashboard.html';
                 }, 600);
@@ -308,7 +302,7 @@
             passwordInput.value = '';
             stepPasswordContainer.classList.add('hidden');
             backBtn.classList.add('hidden');
-            actionBtn.textContent = currentRole === 'student' ? "Confirm & Check LRN" : "Confirm DepEd ID";
+            actionBtn.textContent = currentRole === 'student' ? "Confirm & Check LRN" : currentRole === 'personnel' ? "Confirm DepEd ID" : "Authenticate Admin";
             hideStatus();
         }
     </script>

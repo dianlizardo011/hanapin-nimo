@@ -4,17 +4,17 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Hanapin Nimo - Student Dashboard (DNIHS)</title>
-    <link rel="stylesheet" href="style.css?v=4">
-    <script src="seed-data.js?v=4"></script>
-    <script src="ui-dialogs.js?v=4"></script>
-    <script src="cloud-sync.js?v=4"></script>
+    <link rel="stylesheet" href="style.css?v=5">
+    <script src="seed-data.js?v=5"></script>
+    <script src="ui-dialogs.js?v=5"></script>
+    <script src="cloud-sync.js?v=5"></script>
 </head>
 <body>
     <header class="app-navbar">
         <div class="brand-container">
             <div class="dual-logo-box">
                 <img src="school-logo.png" alt="DNIHS Logo" class="school-nav-logo" onerror="handleSchoolLogoError(this)">
-                <img src="logo.png" alt="Hanapin Nimo Logo" class="nav-logo" onerror="handleLogoError(this)">
+                <img src="Logo.png" alt="Hanapin Nimo Logo" class="nav-logo" onerror="handleLogoError(this)">
             </div>
             <div class="brand-text">
                 <h2>Hanapin Nimo</h2>
@@ -23,24 +23,30 @@
         </div>
         <div class="nav-actions">
             <span id="student-lrn-display" class="user-tag">LRN: Loading...</span>
-            <button onclick="handleStudentLogout()" class="logout-btn">Log Out</button>
+            <button type="button" onclick="handleStudentLogout()" class="logout-btn">
+                <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/></svg>
+                Log Out
+            </button>
         </div>
     </header>
 
     <main class="dashboard-container">
         <!-- Live Virtual Queue Tracker -->
         <section id="live-queue-container" class="queue-monitor-panel hidden">
-            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem;">
+            <div class="queue-monitor-header">
                 <div>
-                    <h2>🎟️ Your Active Virtual Queue</h2>
-                    <p style="color: #bae6fd; font-size: 0.85rem;" id="queue-personnel-name">Consulting: --</p>
+                    <h2>
+                        <svg class="icon icon-md" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/><path d="M13 5v2"/><path d="M13 17v2"/><path d="M13 11v2"/></svg>
+                        Your Active Virtual Queue
+                    </h2>
+                    <p class="queue-monitor-sub" id="queue-personnel-name">Consulting: --</p>
                 </div>
-                <button onclick="leaveQueue()" class="logout-btn">Leave Queue</button>
+                <button type="button" onclick="leaveQueue()" class="logout-btn queue-leave-btn">Leave Queue</button>
             </div>
 
             <div class="queue-stats-grid">
-                <div class="queue-stat-card">
-                    <div class="label">Your Ticket #</div>
+                <div class="queue-stat-card is-highlight">
+                    <div class="label">Your Ticket</div>
                     <div class="number" id="my-ticket-number">--</div>
                 </div>
                 <div class="queue-stat-card">
@@ -55,28 +61,36 @@
 
             <!-- "YOUR TURN" Alert Banner -->
             <div id="turn-alert-banner" class="your-turn-banner hidden">
-                🔔 IT'S YOUR TURN! Proceed to: <span id="destination-office" style="text-decoration: underline; color: #ffedd5;"></span>.
+                <svg class="icon icon-md" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
+                <span>It is your turn. Proceed to <strong id="destination-office" style="text-decoration: underline;"></strong>.</span>
             </div>
         </section>
 
-        <!-- Request Status Notification with Cancel Button -->
-        <section id="request-status-banner" class="hero-banner hidden" style="border-left: 6px solid #ff7a18; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem;">
-            <div>
-                <h3 id="request-status-title">⏳ Request Pending Personnel Review</h3>
-                <p id="request-status-desc">Please wait while the personnel checks your request...</p>
+        <!-- Request Status Notification with Cancel / Dismiss -->
+        <section id="request-status-banner" class="hero-banner status-notice-banner hidden">
+            <div class="inline-icon-text" style="align-items: flex-start; gap: 0.65rem;">
+                <span id="request-status-icon" style="margin-top: 0.15rem;"></span>
+                <div>
+                    <h3 id="request-status-title">Request Pending Personnel Review</h3>
+                    <p id="request-status-desc">Please wait while the personnel checks your request...</p>
+                </div>
             </div>
-            <button id="cancel-pending-btn" onclick="cancelPendingRequest()" class="logout-btn" style="padding: 0.55rem 0.85rem; font-size: 0.8rem;">Cancel Request</button>
+            <div style="display: flex; gap: 0.5rem;">
+                <button type="button" id="cancel-pending-btn" onclick="cancelPendingRequest()" class="logout-btn">Cancel Request</button>
+                <button type="button" id="dismiss-status-btn" onclick="dismissStatusBanner()" class="ghost-btn hidden">Dismiss</button>
+            </div>
         </section>
 
         <!-- Search Bar -->
         <section class="hero-banner">
             <h1>Search for Personnel or Service</h1>
-            <p>Locate DNIHS teachers & staff, view reported availability, and join virtual queues.</p>
-            <div style="margin-top: 1rem;">
-                <input 
-                    type="text" 
-                    id="search-input" 
-                    class="search-input" 
+            <p>Locate DNIHS teachers and staff, view reported availability, and join virtual queues.</p>
+            <div class="search-field">
+                <svg class="icon icon-md search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+                <input
+                    type="text"
+                    id="search-input"
+                    class="search-input"
                     placeholder="Search by name, office room (e.g. Registrar), or service (e.g. Form 137)..."
                     oninput="filterPersonnel()"
                 >
@@ -85,7 +99,9 @@
 
         <!-- Personnel Cards -->
         <section>
-            <h3 style="font-size: 1rem; color: #ffffff; margin-bottom: 0.75rem; font-weight: 800; text-shadow: 0 2px 4px rgba(0,0,0,0.5);">DNIHS Personnel Directory</h3>
+            <div class="section-heading">
+                <h3>DNIHS Personnel Directory</h3>
+            </div>
             <div id="personnel-list" class="personnel-grid"></div>
         </section>
     </main>
@@ -94,21 +110,21 @@
     <div id="request-modal" class="modal-overlay hidden" onclick="closeRequestModal()">
         <div class="modal-content" onclick="event.stopPropagation()">
             <h3 class="modal-title">Request Consultation</h3>
-            <p style="font-size: 0.8rem; color: var(--text-muted); margin-top: 0.25rem;">
-                Target: <strong id="modal-target-name">--</strong>
+            <p class="modal-subtitle">
+                Target: <strong id="modal-target-name" style="color: var(--text-dark);">--</strong>
             </p>
             <form id="consultation-form" onsubmit="submitConsultationRequest(event)" class="modal-form">
                 <div>
-                    <label style="font-size: 0.75rem; font-weight: 700; color: #475569;">Select Service / Concern:</label>
+                    <label class="field-label" for="modal-service-select">Select Service / Concern</label>
                     <select id="modal-service-select" required>
                         <option value="" disabled selected>-- Select a service --</option>
                     </select>
                 </div>
                 <div>
-                    <label style="font-size: 0.75rem; font-weight: 700; color: #475569;">Brief Note or Section:</label>
+                    <label class="field-label" for="modal-note-input">Brief Note or Section</label>
                     <input type="text" id="modal-note-input" placeholder="e.g. Grade 12 - Question about SF10" required>
                 </div>
-                <div class="modal-actions" style="margin-top: 1rem;">
+                <div class="modal-actions" style="margin-top: 0.75rem;">
                     <button type="button" onclick="closeRequestModal()" class="btn-secondary">Cancel</button>
                     <button type="submit" class="btn-request" style="flex: 1;">Send Request</button>
                 </div>
@@ -117,13 +133,20 @@
     </div>
 
     <script>
-        const activeUser = JSON.parse(sessionStorage.getItem('nimo_active_user'));
-        if (!activeUser || activeUser.role !== 'student') {
-            window.location.href = 'index.html';
+        let activeUser = null;
+        try {
+            activeUser = JSON.parse(sessionStorage.getItem('nimo_active_user'));
+        } catch (e) {
+            activeUser = null;
         }
-
-        document.getElementById('student-lrn-display').textContent = `LRN: ${activeUser.id}`;
+        const isAuthorizedStudent = !!(activeUser && activeUser.role === 'student');
+        if (!isAuthorizedStudent) {
+            window.location.href = 'index.html';
+        } else {
+            document.getElementById('student-lrn-display').textContent = `LRN: ${activeUser.id}`;
+        }
         let selectedPersonnelId = null;
+        let currentStatusRequestId = null;
 
         function handleSchoolLogoError(img) {
             img.onerror = null;
@@ -156,10 +179,14 @@
                     });
                     localStorage.setItem('nimo_requests', JSON.stringify(requests));
 
-                    // 2. Remove student from active queue
+                    // 2. Remove student from active queue (and clear servingTicket if they were being served)
                     const directory = JSON.parse(localStorage.getItem('nimo_personnel_directory')) || [];
                     directory.forEach(p => {
                         if (Array.isArray(p.activeQueue)) {
+                            const removed = p.activeQueue.filter(t => t.studentId === activeUser.id);
+                            if (removed.some(t => t.ticketNumber === p.servingTicket)) {
+                                p.servingTicket = null;
+                            }
                             p.activeQueue = p.activeQueue.filter(t => t.studentId !== activeUser.id);
                         }
                     });
@@ -178,6 +205,7 @@
         }
 
         function loadPersonnel(filterText = '') {
+            if (!isAuthorizedStudent) return;
             const listContainer = document.getElementById('personnel-list');
             const directory = JSON.parse(localStorage.getItem('nimo_personnel_directory')) || [];
             listContainer.innerHTML = '';
@@ -188,19 +216,18 @@
                 const term = filterText.toLowerCase();
                 const matchName = p.name ? p.name.toLowerCase().includes(term) : false;
                 const matchOffice = p.office ? p.office.toLowerCase().includes(term) : false;
-                const matchServices = Array.isArray(p.services) 
-                    ? p.services.some(s => s.toLowerCase().includes(term)) 
+                const matchServices = Array.isArray(p.services)
+                    ? p.services.some(s => s.toLowerCase().includes(term))
                     : false;
                 return matchName || matchOffice || matchServices;
             });
 
             if (filtered.length === 0) {
                 listContainer.innerHTML = `
-                    <div style="grid-column: 1/-1; text-align: center; padding: 2.5rem 1rem; background: rgba(255,255,255,0.95); border-radius: 1.25rem; border: 2px dashed #fed7aa;">
-                        <h4 style="color: #ea580c; font-weight: 800; font-size: 1.1rem;">No Personnel Found</h4>
-                        <p style="color: #64748b; font-size: 0.8rem; margin-top: 0.25rem;">
-                            No DNIHS personnel match your search, or personnel have not registered their profile yet.
-                        </p>
+                    <div class="empty-state">
+                        <div class="empty-icon">${nimoIcon('search', 'icon-lg')}</div>
+                        <h4>No Personnel Found</h4>
+                        <p>No DNIHS personnel match your search, or personnel have not registered their profile yet.</p>
                     </div>`;
                 return;
             }
@@ -217,47 +244,54 @@
 
                 const waitingCount = Array.isArray(p.activeQueue) ? p.activeQueue.length : 0;
                 const servicesList = Array.isArray(p.services) ? p.services : ['General Inquiry'];
-                const photoSrc = p.photo || "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='50' cy='50' r='50' fill='%23bae6fd'/><text x='50' y='65' font-size='45' text-anchor='middle' fill='%230284c7'>👤</text></svg>";
+                const defaultAvatar = "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='50' cy='50' r='50' fill='%23e0f2fe'/><text x='50' y='62' font-size='32' font-family='sans-serif' font-weight='bold' text-anchor='middle' fill='%230284c7'>?</text></svg>";
+                const photoSrc = sanitizeImageSrc(p.photo, defaultAvatar);
 
                 let actionButtonHtml = '';
                 if (isAlreadyCommitted) {
                     actionButtonHtml = `<button type="button" disabled class="btn-request btn-disabled">Already Queued / Requested</button>`;
                 } else if (isAvailable) {
-                    actionButtonHtml = `<button type="button" onclick="openRequestModal('${p.id}')" class="btn-request">Send Request to Meet</button>`;
+                    actionButtonHtml = `<button type="button" class="btn-request js-request-btn">Send Request to Meet</button>`;
                 } else {
                     actionButtonHtml = `<button type="button" disabled class="btn-request btn-disabled">Personnel Unavailable</button>`;
                 }
 
+                const servicesText = servicesList
+                    .map(s => escapeHtml(s))
+                    .join('<span class="services-sep" aria-hidden="true">·</span>');
+
                 card.innerHTML = `
                     <div>
-                        <div style="display: flex; gap: 0.75rem; align-items: center;">
+                        <div style="display: flex; gap: 0.85rem; align-items: flex-start;">
                             <div class="personnel-avatar-wrap">
-                                <img src="${photoSrc}" class="personnel-avatar-img">
+                                <img src="${escapeHtml(photoSrc)}" alt="${escapeHtml(p.name)}" class="personnel-avatar-img">
                             </div>
-                            <div style="flex: 1;">
-                                <div style="display: flex; justify-content: space-between; align-items: flex-start;">
-                                    <div>
-                                        <h4 class="personnel-name">${p.name}</h4>
-                                        <p class="personnel-role">${p.role}</p>
+                            <div style="flex: 1; min-width: 0;">
+                                <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 0.5rem;">
+                                    <div style="min-width: 0;">
+                                        <h4 class="personnel-name">${escapeHtml(p.name)}</h4>
+                                        <p class="personnel-role">${escapeHtml(p.role)}</p>
                                     </div>
-                                    <span class="status-badge ${statusBadgeClass}">${p.status}</span>
+                                    <span class="status-badge ${statusBadgeClass}">${escapeHtml(p.status)}</span>
                                 </div>
                             </div>
                         </div>
 
-                        <div style="margin-top: 0.75rem;">
-                            <div class="info-item">📍 <strong>Office:</strong> ${p.office}</div>
-                            <div class="info-item">📌 <strong>Location:</strong> ${p.currentLocation || 'At assigned desk'}</div>
-                            <div class="info-item">👥 <strong>In Line:</strong> ${waitingCount} student(s) waiting</div>
+                        <div class="info-list">
+                            <div class="info-item">${nimoIcon('building', 'icon-sm')}<span><strong>Office:</strong> ${escapeHtml(p.office)}</span></div>
+                            <div class="info-item">${nimoIcon('mapPin', 'icon-sm')}<span><strong>Location:</strong> ${escapeHtml(p.currentLocation || 'At assigned desk')}</span></div>
+                            <div class="info-item tabular-nums">${nimoIcon('users', 'icon-sm')}<span><strong>In Line:</strong> ${waitingCount} student(s) waiting</span></div>
                         </div>
-                        <div class="services-tag-list">
-                            ${servicesList.map(s => `<span class="service-tag">${s}</span>`).join('')}
-                        </div>
+                        <div class="services-tag-list">${servicesText}</div>
                     </div>
-                    <div style="margin-top: 1rem;">
+                    <div>
                         ${actionButtonHtml}
                     </div>
                 `;
+                const requestBtn = card.querySelector('.js-request-btn');
+                if (requestBtn) {
+                    requestBtn.onclick = () => openRequestModal(p.id);
+                }
                 listContainer.appendChild(card);
             });
         }
@@ -269,7 +303,7 @@
 
         function openRequestModal(personnelId) {
             if (studentHasActiveCommitment()) {
-                customAlert("You already have an active queue ticket or pending request! Please finish or cancel your current request first.", "One Request Limit", "⚠️");
+                customAlert("You already have an active queue ticket or pending request! Please finish or cancel your current request first.", "One Request Limit", "warning");
                 return;
             }
 
@@ -282,7 +316,7 @@
 
             const select = document.getElementById('modal-service-select');
             select.innerHTML = '<option value="" disabled selected>-- Select a service / concern --</option>';
-            
+
             const services = Array.isArray(personnel.services) ? personnel.services : ["General Consultation"];
             services.forEach(s => {
                 const opt = document.createElement('option');
@@ -306,7 +340,7 @@
             const note = document.getElementById('modal-note-input').value.trim();
 
             if (!service) {
-                customAlert("Please select a service from the dropdown list.", "Selection Required", "⚠️");
+                customAlert("Please select a service from the dropdown list.", "Selection Required", "warning");
                 return;
             }
 
@@ -328,7 +362,7 @@
             closeRequestModal();
             pollState();
             loadPersonnel(document.getElementById('search-input').value);
-            customAlert("Your request has been sent! Waiting for personnel response.", "Request Sent", "✅");
+            customAlert("Your request has been sent. Waiting for personnel response.", "Request Sent", "success");
         }
 
         async function cancelPendingRequest() {
@@ -344,33 +378,58 @@
                     }
                     pollState();
                     loadPersonnel(document.getElementById('search-input').value);
-                    customAlert("Request cancelled. You can now request another personnel.", "Cancelled", "ℹ️");
+                    customAlert("Request cancelled. You can now request another personnel.", "Cancelled", "info");
                 },
                 "Cancel Consultation Request"
             );
         }
 
+        function dismissStatusBanner() {
+            if (currentStatusRequestId) {
+                sessionStorage.setItem('nimo_dismissed_req_id', currentStatusRequestId);
+            }
+            document.getElementById('request-status-banner').classList.add('hidden');
+        }
+
         function pollState() {
+            if (!isAuthorizedStudent) return;
             const requests = JSON.parse(localStorage.getItem('nimo_requests')) || [];
             const myRequest = requests.slice().reverse().find(r => r.studentId === activeUser.id);
             const statusBanner = document.getElementById('request-status-banner');
+            const statusIcon = document.getElementById('request-status-icon');
             const queuePanel = document.getElementById('live-queue-container');
             const cancelBtn = document.getElementById('cancel-pending-btn');
+            const dismissBtn = document.getElementById('dismiss-status-btn');
+            const dismissedId = sessionStorage.getItem('nimo_dismissed_req_id');
+            currentStatusRequestId = myRequest ? myRequest.requestId : null;
+
+            statusBanner.className = 'hero-banner status-notice-banner';
 
             if (myRequest && myRequest.status === 'pending') {
                 statusBanner.classList.remove('hidden');
                 cancelBtn.classList.remove('hidden');
-                document.getElementById('request-status-title').textContent = "⏳ Request Pending Personnel Review";
+                dismissBtn.classList.add('hidden');
+                statusIcon.style.color = 'var(--nemo-orange)';
+                statusIcon.innerHTML = nimoIcon('clock', 'icon-md');
+                document.getElementById('request-status-title').textContent = "Request Pending Personnel Review";
                 document.getElementById('request-status-desc').textContent = `Waiting for response regarding: "${myRequest.service}". (Auto-cancels in 5 mins)`;
-            } else if (myRequest && myRequest.status === 'declined') {
+            } else if (myRequest && myRequest.status === 'declined' && myRequest.requestId !== dismissedId) {
+                statusBanner.classList.add('is-danger');
                 statusBanner.classList.remove('hidden');
                 cancelBtn.classList.add('hidden');
-                document.getElementById('request-status-title').textContent = "❌ Request Declined";
+                dismissBtn.classList.remove('hidden');
+                statusIcon.style.color = 'var(--danger-ink)';
+                statusIcon.innerHTML = nimoIcon('error', 'icon-md');
+                document.getElementById('request-status-title').textContent = "Request Declined";
                 document.getElementById('request-status-desc').textContent = "The personnel cannot accommodate this request right now. You can now request another personnel.";
-            } else if (myRequest && myRequest.status === 'expired') {
+            } else if (myRequest && myRequest.status === 'expired' && myRequest.requestId !== dismissedId) {
+                statusBanner.classList.add('is-info');
                 statusBanner.classList.remove('hidden');
                 cancelBtn.classList.add('hidden');
-                document.getElementById('request-status-title').textContent = "⏰ Request Timed Out";
+                dismissBtn.classList.remove('hidden');
+                statusIcon.style.color = 'var(--dory-blue-hover)';
+                statusIcon.innerHTML = nimoIcon('clock', 'icon-md');
+                document.getElementById('request-status-title').textContent = "Request Timed Out";
                 document.getElementById('request-status-desc').textContent = "No response was received within 5 minutes. You can now request another personnel.";
             } else {
                 statusBanner.classList.add('hidden');
@@ -421,6 +480,10 @@
                     const directory = JSON.parse(localStorage.getItem('nimo_personnel_directory')) || [];
                     directory.forEach(p => {
                         if (Array.isArray(p.activeQueue)) {
+                            const removed = p.activeQueue.filter(t => t.studentId === activeUser.id);
+                            if (removed.some(t => t.ticketNumber === p.servingTicket)) {
+                                p.servingTicket = null;
+                            }
                             p.activeQueue = p.activeQueue.filter(t => t.studentId !== activeUser.id);
                         }
                     });
@@ -429,7 +492,7 @@
 
                     pollState();
                     loadPersonnel(document.getElementById('search-input').value);
-                    customAlert("You have left the virtual queue. You can now request another personnel.", "Queue Left", "ℹ️");
+                    customAlert("You have left the virtual queue. You can now request another personnel.", "Queue Left", "info");
                 },
                 "Leave Virtual Queue",
                 "Yes, Leave Queue",
@@ -437,13 +500,15 @@
             );
         }
 
-        loadPersonnel();
-        pollState();
-        setInterval(() => {
+        if (isAuthorizedStudent) {
+            loadPersonnel();
             pollState();
-            const q = document.getElementById('search-input').value;
-            if (!q) loadPersonnel();
-        }, 1500);
+            setInterval(() => {
+                pollState();
+                const q = document.getElementById('search-input').value;
+                loadPersonnel(q);
+            }, 1500);
+        }
     </script>
 </body>
 </html>
